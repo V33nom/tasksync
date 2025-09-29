@@ -28,6 +28,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => unsubscribe();
   }, []);
 
+  const value = { user, loading };
+
   return (
     <NextThemesProvider
       attribute="class"
@@ -35,8 +37,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       enableSystem
       disableTransitionOnChange
     >
-      <AuthContext.Provider value={{ user, loading }}>
-        {children}
+      <AuthContext.Provider value={value}>
+        {!loading && children}
       </AuthContext.Provider>
     </NextThemesProvider>
   );
