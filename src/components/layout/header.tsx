@@ -1,11 +1,12 @@
+
 "use client";
 
-import { Rocket, Users } from 'lucide-react';
+import { Rocket } from 'lucide-react';
 import Link from 'next/link';
 import { UserNav } from './user-nav';
 import { useEffect, useState } from 'react';
 
-export default function Header() {
+export default function Header({ children }: { children?: React.ReactNode }) {
   const [userCount, setUserCount] = useState(1);
 
   useEffect(() => {
@@ -26,13 +27,16 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b bg-background px-4 sm:px-6">
-      <Link
-        href="#"
-        className="flex items-center gap-2 text-lg font-semibold md:text-base"
-      >
-        <Rocket className="h-6 w-6 text-primary" />
-        <h1 className="text-xl font-bold font-headline text-foreground">TaskFlow</h1>
-      </Link>
+      <div className="flex items-center gap-2">
+        {children}
+        <Link
+          href="#"
+          className="flex items-center gap-2 text-lg font-semibold md:text-base"
+        >
+          <Rocket className="h-6 w-6 text-primary" />
+          <h1 className="text-xl font-bold font-headline text-foreground">TaskFlow</h1>
+        </Link>
+      </div>
       
       <div className="flex-1 flex justify-center items-center">
         <div className="flex items-center gap-2 text-sm text-muted-foreground animate-pulse">
