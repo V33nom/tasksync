@@ -14,6 +14,7 @@ import { TaskListSkeleton } from '@/components/tasks/task-list-skeleton';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Terminal } from 'lucide-react';
 import { useAuth } from '@/components/providers/auth-provider';
+import { breakdownTask } from '@/ai/flows/breakdown-task-flow';
 
 export default function AdminDashboardPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -22,6 +23,8 @@ export default function AdminDashboardPage() {
   const [employees, setEmployees] = useState<AppUser[]>([]);
   const { toast } = useToast();
   const { user, appUser } = useAuth();
+  const [isAiLoading, setIsAiLoading] = useState(false);
+
 
   useEffect(() => {
     if (!user || appUser?.role !== 'admin') return;
@@ -65,6 +68,28 @@ export default function AdminDashboardPage() {
     return () => unsubscribe();
   }, [user, appUser]);
 
+  const addTaskToDb = async (text: string, assignedTo: string) => {
+    if (!user) return;
+    
+    const assigneeEmail = employees.find(e => e.uid === assignedTo)?.email;
+    if (!assigneeEmail) {
+      toast({ title: 'Error', description: 'Could not find assignee email.', variant: 'destructive' });
+      return;
+    }
+
+    await addDoc(collection(db, 'tasks'), {
+      text,
+      completed: false,
+      status: 'Not Started',
+      summary: null,
+      progress: 0,
+      createdAt: serverTimestamp(),
+      userId: user.uid, // Task creator (admin)
+      assignedTo: assignedTo,
+      assigneeEmail: assigneeEmail,
+    });
+  }
+
   const handleAddTask = async (text: string, assignedTo?: string) => {
     if (text.trim() === '' || !user || !appUser || appUser.role !== 'admin') return;
     
@@ -72,31 +97,63 @@ export default function AdminDashboardPage() {
       toast({ title: 'Assignment Required', description: 'Please assign the task to an employee.', variant: 'destructive' });
       return;
     }
-    
-    const assigneeEmail = employees.find(e => e.uid === assignedTo)?.email;
-
-    if (!assigneeEmail) {
-      toast({ title: 'Error', description: 'Could not find assignee email.', variant: 'destructive' });
-      return;
-    }
 
     try {
-      await addDoc(collection(db, 'tasks'), {
-        text,
-        completed: false,
-        status: 'Not Started',
-        summary: null,
-        progress: 0,
-        createdAt: serverTimestamp(),
-        userId: user.uid, // Task creator (admin)
-        assignedTo: assignedTo,
-        assigneeEmail: assigneeEmail,
-      });
+      await addTaskToDb(text, assignedTo);
     } catch (e) {
       console.error('Error adding document: ', e);
       toast({ title: 'Error', description: 'Could not add task.', variant: 'destructive' });
     }
   };
+
+  const handleBreakdownTask = async (text: string, assignedTo?: string) => {
+    if (text.trim() === '' || !user || !appUser || appUser.role !== 'admin') return;
+    
+    if (!assignedTo) {
+      toast({ title: 'Assignment Required', description: 'Please assign the task to an employee.', variant: 'destructive' });
+      return;
+    }
+    
+    setIsAiLoading(true);
+    try {
+      const result = await breakdownTask({ task: text });
+      const batch = writeBatch(db);
+      const assigneeEmail = employees.find(e => e.uid === assignedTo)?.email;
+
+      if (!assigneeEmail) {
+        toast({ title: 'Error', description: 'Could not find assignee email.', variant: 'destructive' });
+        return;
+      }
+      
+      result.subTasks.forEach(subTaskText => {
+        const taskRef = doc(collection(db, 'tasks'));
+        batch.set(taskRef, {
+            text: subTaskText,
+            completed: false,
+            status: 'Not Started',
+            summary: null,
+            progress: 0,
+            createdAt: serverTimestamp(),
+            userId: user.uid,
+            assignedTo: assignedTo,
+            assigneeEmail: assigneeEmail,
+        });
+      });
+      await batch.commit();
+
+      toast({
+        title: "AI Task Breakdown Complete",
+        description: `${result.subTasks.length} sub-tasks have been created and assigned.`,
+      });
+
+    } catch (error) {
+        console.error("AI task breakdown failed:", error);
+        toast({ title: 'AI Error', description: 'Could not breakdown task.', variant: 'destructive' });
+    } finally {
+        setIsAiLoading(false);
+    }
+  };
+
 
   const handleToggleComplete = async (id: string, completed: boolean) => {
     const taskRef = doc(db, 'tasks', id);
@@ -159,7 +216,9 @@ export default function AdminDashboardPage() {
         <div className="mb-6">
             <AddTaskForm 
                 onAddTask={handleAddTask} 
-                employees={employees} 
+                onBreakdownTask={handleBreakdownTask}
+                employees={employees}
+                isAiLoading={isAiLoading}
             />
         </div>
 

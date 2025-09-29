@@ -3,16 +3,18 @@
 import { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Plus, UserPlus } from 'lucide-react';
+import { Plus, UserPlus, Sparkles, Loader2 } from 'lucide-react';
 import type { AppUser } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 
 interface AddTaskFormProps {
   onAddTask: (text: string, assignedTo?: string) => void;
+  onBreakdownTask: (text: string, assignedTo?: string) => void;
   employees?: AppUser[];
+  isAiLoading: boolean;
 }
 
-export function AddTaskForm({ onAddTask, employees = [] }: AddTaskFormProps) {
+export function AddTaskForm({ onAddTask, onBreakdownTask, employees = [], isAiLoading }: AddTaskFormProps) {
   const [text, setText] = useState('');
   const [assignedTo, setAssignedTo] = useState<string | undefined>(undefined);
   const showEmployeeSelect = employees.length > 0;
@@ -22,7 +24,15 @@ export function AddTaskForm({ onAddTask, employees = [] }: AddTaskFormProps) {
     if (text.trim()) {
       onAddTask(text, assignedTo);
       setText('');
-      setAssignedTo(undefined); // Reset assignee
+      // Do not reset assignee
+    }
+  };
+
+  const handleBreakdown = (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (text.trim()) {
+      onBreakdownTask(text, assignedTo);
+      setText('');
     }
   };
 
@@ -33,6 +43,8 @@ export function AddTaskForm({ onAddTask, employees = [] }: AddTaskFormProps) {
     }
   };
   
+  const canSubmit = text.trim() !== '' && (!showEmployeeSelect || assignedTo !== undefined);
+
   return (
     <form
       onSubmit={handleSubmit}
@@ -45,8 +57,8 @@ export function AddTaskForm({ onAddTask, employees = [] }: AddTaskFormProps) {
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder={showEmployeeSelect ? "e.g. Prepare quarterly report" : "e.g. Follow up with new client"}
-          className="h-14 text-lg pl-5 pr-48 rounded-2xl shadow-lg focus-visible:ring-primary/50 focus-visible:ring-2 focus-visible:ring-offset-0"
+          placeholder={showEmployeeSelect ? "e.g. Launch new marketing campaign" : "e.g. Follow up with new client"}
+          className="h-14 text-lg pl-5 pr-56 rounded-2xl shadow-lg focus-visible:ring-primary/50 focus-visible:ring-2 focus-visible:ring-offset-0"
           aria-label="New task input"
         />
         <div className="absolute top-1/2 right-3 -translate-y-1/2 flex items-center gap-2">
@@ -65,12 +77,25 @@ export function AddTaskForm({ onAddTask, employees = [] }: AddTaskFormProps) {
                 </SelectContent>
               </Select>
           )}
+
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            onClick={handleBreakdown}
+            className="rounded-xl h-10 w-10 text-primary hover:bg-primary/10"
+            aria-label="Breakdown task with AI"
+            disabled={!canSubmit || isAiLoading}
+          >
+            {isAiLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Sparkles className="h-5 w-5" />}
+          </Button>
+
           <Button
             type="submit"
             size="icon"
             className="rounded-xl h-10 w-10 bg-primary hover:bg-primary/90"
             aria-label="Add task"
-            disabled={!text.trim() || (showEmployeeSelect && !assignedTo)}
+            disabled={!canSubmit || isAiLoading}
           >
             <Plus className="h-5 w-5" />
           </Button>
