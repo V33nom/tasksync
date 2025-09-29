@@ -7,7 +7,7 @@ import type { Task, AppUser } from '@/lib/types';
 import { useAuth } from '@/components/providers/auth-provider';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Loader2, Terminal, Users, Trash2, ClipboardList } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -189,31 +189,31 @@ export default function EmployeesPage() {
                   </div>
                   <Progress value={employee.averageProgress} className="h-3" />
                 </div>
-                 <p className="text-sm font-bold text-right">{Math.round(employee.averageProgress)}% average completion</p>
+                 <div className="flex justify-end items-center gap-2 text-sm font-bold">
+                     <span>{Math.round(employee.averageProgress)}% average completion</span>
+                     <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                           <Button variant="ghost" size="icon" className="h-8 w-8" disabled={employee.totalTasks === 0}>
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                           </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                           <AlertDialogHeader>
+                             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                             <AlertDialogDescription>
+                               This action cannot be undone. This will permanently delete all <span className="font-bold">{employee.totalTasks}</span> tasks assigned to <span className="font-bold">{employee.email}</span>.
+                             </AlertDialogDescription>
+                           </AlertDialogHeader>
+                           <AlertDialogFooter>
+                             <AlertDialogCancel>Cancel</AlertDialogCancel>
+                             <AlertDialogAction onClick={() => handleDeleteEmployeeTasks(employee)}>
+                               Yes, delete tasks
+                             </AlertDialogAction>
+                           </AlertDialogFooter>
+                        </AlertDialogContent>
+                     </AlertDialog>
+                 </div>
               </CardContent>
-              <CardFooter className="border-t pt-4 flex justify-end">
-                 <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                       <Button variant="ghost" size="icon" disabled={employee.totalTasks === 0}>
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                       </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                       <AlertDialogHeader>
-                         <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                         <AlertDialogDescription>
-                           This action cannot be undone. This will permanently delete all <span className="font-bold">{employee.totalTasks}</span> tasks assigned to <span className="font-bold">{employee.email}</span>. The employee's account will not be affected.
-                         </AlertDialogDescription>
-                       </AlertDialogHeader>
-                       <AlertDialogFooter>
-                         <AlertDialogCancel>Cancel</AlertDialogCancel>
-                         <AlertDialogAction onClick={() => handleDeleteEmployeeTasks(employee)}>
-                           Yes, delete tasks
-                         </AlertDialogAction>
-                       </AlertDialogFooter>
-                    </AlertDialogContent>
-                 </AlertDialog>
-              </CardFooter>
             </Card>
           ))}
         </div>
