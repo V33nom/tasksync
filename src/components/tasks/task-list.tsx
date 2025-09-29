@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, query, orderBy, addDoc, serverTimestamp, doc, deleteDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy, addDoc, serverTimestamp, doc, deleteDoc, updateDoc, writeBatch, setDoc } from 'firebase/firestore';
 import type { Task } from '@/lib/types';
 import TaskItem from './task-item';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -29,7 +29,7 @@ export default function TaskList() {
     };
 
     setLoading(true);
-    const q = query(collection(db, 'users', user.uid, 'tasks'), orderBy('createdAt', 'desc'));
+    const q = query(collection(db, 'tasks'), orderBy('createdAt', 'desc'));
     
     const unsubscribe = onSnapshot(
       q,
@@ -60,7 +60,7 @@ export default function TaskList() {
   const handleAddTask = async (text: string) => {
     if (text.trim() === '' || !user) return;
     try {
-      await addDoc(collection(db, 'users', user.uid, 'tasks'), {
+      await addDoc(collection(db, 'tasks'), {
         text,
         completed: false,
         createdAt: serverTimestamp(),
@@ -73,7 +73,7 @@ export default function TaskList() {
 
   const handleToggleComplete = async (id: string, completed: boolean) => {
     if (!user) return;
-    const taskRef = doc(db, 'users', user.uid, 'tasks', id);
+    const taskRef = doc(db, 'tasks', id);
     try {
       await updateDoc(taskRef, { completed: !completed });
     } catch (e) {
@@ -84,7 +84,7 @@ export default function TaskList() {
 
   const handleUpdateText = async (id: string, newText: string) => {
     if (newText.trim() === '' || !user) return;
-    const taskRef = doc(db, 'users', user.uid, 'tasks', id);
+    const taskRef = doc(db, 'tasks', id);
     try {
       await updateDoc(taskRef, { text: newText });
       toast({ title: 'Success', description: 'Task updated.' });
@@ -96,7 +96,7 @@ export default function TaskList() {
 
   const handleDeleteTask = async (task: Task) => {
     if (!user) return;
-    const taskRef = doc(db, 'users', user.uid, 'tasks', task.id);
+    const taskRef = doc(db, 'tasks', task.id);
     try {
       await deleteDoc(taskRef);
       toast({
@@ -117,9 +117,8 @@ export default function TaskList() {
   const handleUndoDelete = async (task: Task) => {
     if (!user) return;
     try {
-      // Note: This creates a new doc with a new ID.
-      const taskRef = doc(db, 'users', user.uid, 'tasks', task.id);
-      await updateDoc(taskRef, {
+      const taskRef = doc(db, 'tasks', task.id);
+      await setDoc(taskRef, {
         text: task.text,
         completed: task.completed,
         createdAt: task.createdAt,
@@ -136,7 +135,7 @@ export default function TaskList() {
 
     const batch = writeBatch(db);
     completedTasks.forEach(task => {
-      batch.delete(doc(db, 'users', user.uid, 'tasks', task.id));
+      batch.delete(doc(db, 'tasks', task.id));
     });
 
     try {
