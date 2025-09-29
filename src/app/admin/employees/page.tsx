@@ -7,7 +7,7 @@ import type { Task, AppUser } from '@/lib/types';
 import { useAuth } from '@/components/providers/auth-provider';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Loader2, Terminal, Users, Trash2, ClipboardList } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -89,37 +89,35 @@ export default function EmployeesPage() {
     });
   }, [employees, tasks]);
 
-  const completedTasksCount = useMemo(() => {
-    return tasks.filter(task => task.status === 'Completed').length;
-  }, [tasks]);
-  
-  const handleClearCompleted = async () => {
-    const completedTasks = tasks.filter(task => task.status === 'Completed');
-    if (completedTasks.length === 0) {
-      toast({ title: 'No completed tasks to clear', variant: 'default' });
-      return;
-    };
+  const handleDeleteEmployee = async (employee: EmployeeProgress) => {
+    try {
+      const batch = writeBatch(db);
 
-    const batch = writeBatch(db);
-    completedTasks.forEach(task => {
-      batch.delete(doc(db, 'tasks', task.id));
-    });
-    await batch.commit();
-    toast({ title: 'Completed tasks cleared', description: `${completedTasks.length} tasks have been removed.` });
-  };
-  
-  const handleClearAllTasks = async () => {
-    if (tasks.length === 0) {
-      toast({ title: 'No tasks to clear' });
-      return;
+      // 1. Delete the user document
+      const userDocRef = doc(db, 'users', employee.uid);
+      batch.delete(userDocRef);
+
+      // 2. Find and delete all tasks assigned to the user
+      const tasksQuery = query(collection(db, 'tasks'), where('assignedTo', '==', employee.uid));
+      const tasksSnapshot = await getDocs(tasksQuery);
+      tasksSnapshot.forEach((taskDoc) => {
+        batch.delete(taskDoc.ref);
+      });
+
+      await batch.commit();
+
+      toast({
+        title: 'Employee Deleted',
+        description: `${employee.email} and all their assigned tasks have been removed.`,
+      });
+    } catch (e) {
+      console.error("Error deleting employee and tasks:", e);
+      toast({
+        title: 'Error',
+        description: 'Could not delete employee and their tasks. Please try again.',
+        variant: 'destructive',
+      });
     }
-    const batch = writeBatch(db);
-    const tasksSnapshot = await getDocs(collection(db, 'tasks'));
-    tasksSnapshot.forEach(taskDoc => {
-      batch.delete(taskDoc.ref);
-    });
-    await batch.commit();
-    toast({ title: 'All tasks cleared', description: `${tasks.length} tasks have been removed.` });
   }
 
   const getInitials = (email: string | null) => {
@@ -151,34 +149,6 @@ export default function EmployeesPage() {
             <h1 className="text-3xl font-bold font-headline">Employee Progress</h1>
             <p className="text-muted-foreground">Track task completion across your team.</p>
         </div>
-        <div className="flex gap-2">
-            <Button variant="outline" onClick={handleClearCompleted} disabled={completedTasksCount === 0}>
-                <Trash2 className="mr-2 h-4 w-4" />
-                Clear Completed ({completedTasksCount})
-            </Button>
-            <AlertDialog>
-                <AlertDialogTrigger asChild>
-                    <Button variant="destructive" disabled={tasks.length === 0}>
-                        <Trash2 className="mr-2 h-4 w-4" />
-                        Clear All Tasks
-                    </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        This action cannot be undone. This will permanently delete all {tasks.length} tasks from the database.
-                    </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleClearAllTasks}>
-                        Yes, delete all
-                    </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-        </div>
       </div>
 
       {employees.length === 0 ? (
@@ -187,7 +157,7 @@ export default function EmployeesPage() {
             <h3 className="text-xl font-semibold">No Employees Found</h3>
             <p className="text-muted-foreground">Register new employees to see their progress here.</p>
          </Card>
-      ) : tasks.length === 0 ? (
+      ) : tasks.length === 0 && employees.length > 0 ? (
         <Card className="flex flex-col items-center justify-center p-8 border-dashed">
            <ClipboardList className="h-16 w-16 text-muted-foreground mb-4" />
            <h3 className="text-xl font-semibold">No Tasks Found</h3>
@@ -196,7 +166,7 @@ export default function EmployeesPage() {
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {employeeProgressData.map(employee => (
-            <Card key={employee.uid}>
+            <Card key={employee.uid} className="flex flex-col">
               <CardHeader>
                 <CardTitle className="flex items-center gap-3">
                    <Avatar>
@@ -206,7 +176,7 @@ export default function EmployeesPage() {
                     <span className="truncate">{employee.email}</span>
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-4 flex-grow">
                 <div>
                   <div className="flex justify-between items-center mb-2">
                     <p className="text-sm text-muted-foreground">Overall Progress</p>
@@ -216,6 +186,30 @@ export default function EmployeesPage() {
                 </div>
                 <p className="text-sm font-bold text-right">{Math.round(employee.averageProgress)}% average completion</p>
               </CardContent>
+              <CardFooter className="border-t pt-4">
+                 <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                       <Button variant="destructive" className="w-full">
+                          <Trash2 className="mr-2 h-4 w-4" />
+                          Delete Employee
+                       </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                       <AlertDialogHeader>
+                         <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                         <AlertDialogDescription>
+                           This action cannot be undone. This will permanently delete the employee <span className="font-bold">{employee.email}</span> and all of their <span className="font-bold">{employee.totalTasks}</span> assigned tasks.
+                         </AlertDialogDescription>
+                       </AlertDialogHeader>
+                       <AlertDialogFooter>
+                         <AlertDialogCancel>Cancel</AlertDialogCancel>
+                         <AlertDialogAction onClick={() => handleDeleteEmployee(employee)}>
+                           Yes, delete employee
+                         </AlertDialogAction>
+                       </AlertDialogFooter>
+                    </AlertDialogContent>
+                 </AlertDialog>
+              </CardFooter>
             </Card>
           ))}
         </div>
