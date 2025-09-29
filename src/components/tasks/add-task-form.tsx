@@ -14,8 +14,10 @@ export function AddTaskForm({ onAddTask }: AddTaskFormProps) {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onAddTask(text);
-    setText('');
+    if (text.trim()) {
+      onAddTask(text);
+      setText('');
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -28,7 +30,7 @@ export function AddTaskForm({ onAddTask }: AddTaskFormProps) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="sticky bottom-0 md:static bg-background/80 backdrop-blur-sm md:bg-transparent md:backdrop-blur-none py-4 px-2 -mx-2 md:p-0 md:m-0 z-10"
+      className="w-full"
     >
       <div className="relative">
         <Input
@@ -37,14 +39,14 @@ export function AddTaskForm({ onAddTask }: AddTaskFormProps) {
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Add a new task..."
-          className="h-14 text-lg pl-5 pr-16 rounded-2xl shadow-sm"
+          placeholder="e.g. Finish the quarterly report"
+          className="h-14 text-lg pl-5 pr-16 rounded-2xl shadow-lg focus-visible:ring-primary/50 focus-visible:ring-2 focus-visible:ring-offset-0"
           aria-label="New task input"
         />
         <Button
           type="submit"
           size="icon"
-          className="absolute top-1/2 right-3 -translate-y-1/2 rounded-xl h-10 w-10"
+          className="absolute top-1/2 right-3 -translate-y-1/2 rounded-xl h-10 w-10 bg-primary hover:bg-primary/90"
           aria-label="Add task"
           disabled={!text.trim()}
         >

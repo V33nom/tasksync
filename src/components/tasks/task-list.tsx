@@ -163,12 +163,22 @@ export default function TaskList() {
   }
 
   return (
-    <div className="w-full max-w-3xl mx-auto flex flex-col h-full">
-      <AddTaskForm onAddTask={handleAddTask} />
+    <div className="w-full max-w-3xl mx-auto flex flex-col h-full py-8">
+      <header className="mb-8">
+        <h1 className="text-4xl font-bold font-headline text-center">My Tasks</h1>
+        <p className="text-muted-foreground text-center mt-2">
+          What do you need to get done today?
+        </p>
+      </header>
+      
+      <div className="mb-6">
+        <AddTaskForm onAddTask={handleAddTask} />
+      </div>
+
       {tasks.length === 0 ? (
         <EmptyState onAddTask={() => document.getElementById('new-task-input')?.focus()}/>
       ) : (
-        <div className="mt-8 flex-grow">
+        <div className="flex-grow">
           <AnimatePresence>
             {activeTasks.map((task) => (
               <motion.div
