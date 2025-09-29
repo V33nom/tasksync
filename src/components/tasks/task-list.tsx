@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, query, orderBy, addDoc, serverTimestamp, doc, deleteDoc, updateDoc, writeBatch, setDoc, getDoc } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy, addDoc, serverTimestamp, doc, deleteDoc, updateDoc, writeBatch, where } from 'firebase/firestore';
 import type { Task, AppUser } from '@/lib/types';
 import TaskItem from './task-item';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -12,57 +12,48 @@ import { useToast } from '@/hooks/use-toast';
 import { Button } from '../ui/button';
 import { TaskListSkeleton } from './task-list-skeleton';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
-import { Terminal, UserPlus } from 'lucide-react';
+import { Terminal } from 'lucide-react';
 import { useAuth } from '@/components/providers/auth-provider';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 
 export default function TaskList() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
   const [employees, setEmployees] = useState<AppUser[]>([]);
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, appUser } = useAuth();
 
   useEffect(() => {
-    if (!user) {
+    if (!user || !appUser) {
       setLoading(false);
       return;
     }
 
-    // Fetch current user role
-    const userDocRef = doc(db, 'users', user.uid);
-    const unsubscribeUser = onSnapshot(userDocRef, (doc) => {
-      if (doc.exists()) {
-        setCurrentUser(doc.data() as AppUser);
-      }
-    });
-
     // Fetch employees if admin
-    if (currentUser?.role === 'admin') {
+    if (appUser.role === 'admin') {
       const usersCollection = collection(db, 'users');
-      const q = query(usersCollection);
+      const q = query(usersCollection, where("role", "==", "employee"));
       const unsubscribeEmployees = onSnapshot(q, (snapshot) => {
         const usersData: AppUser[] = [];
         snapshot.forEach((doc) => usersData.push(doc.data() as AppUser));
-        setEmployees(usersData.filter(u => u.role === 'employee'));
+        setEmployees(usersData);
       });
       return () => unsubscribeEmployees();
     }
-    
-    return () => unsubscribeUser();
-  }, [user, currentUser?.role]);
+  }, [user, appUser]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || !appUser) return;
 
     setLoading(true);
     const tasksCollection = collection(db, 'tasks');
-    let q = query(tasksCollection, orderBy('createdAt', 'desc'));
+    let q;
 
-    // If employee, only show tasks assigned to them
-    if (currentUser?.role === 'employee') {
+    if (appUser.role === 'admin') {
+      // Admin sees all tasks
+      q = query(tasksCollection, orderBy('createdAt', 'desc'));
+    } else {
+      // Employee only sees tasks assigned to them
       q = query(tasksCollection, where('assignedTo', '==', user.uid), orderBy('createdAt', 'desc'));
     }
     
@@ -79,27 +70,42 @@ export default function TaskList() {
       },
       (err) => {
         console.error(err);
-        setError('Could not load tasks. Please ensure you have permission.');
+        setError('Could not load tasks. Please check your Firestore security rules.');
         setLoading(false);
         toast({
           title: 'Error Loading Tasks',
-          description: "We couldn't fetch tasks. Please check your connection and permissions.",
+          description: "We couldn't fetch tasks. Please check your connection and security rules.",
           variant: 'destructive',
         });
       }
     );
 
     return () => unsubscribe();
-  }, [user, toast, currentUser]);
+  }, [user, toast, appUser]);
 
   const handleAddTask = async (text: string, assignedTo?: string) => {
-    if (text.trim() === '' || !user || !currentUser) return;
-    if (currentUser.role === 'admin' && !assignedTo) {
-      toast({ title: 'Error', description: 'Please assign the task to an employee.', variant: 'destructive' });
-      return;
+    if (text.trim() === '' || !user || !appUser) return;
+    
+    let assigneeId: string;
+    let assigneeEmail: string | null | undefined;
+
+    if (appUser.role === 'admin') {
+      if (!assignedTo) {
+        toast({ title: 'Assignment Required', description: 'Please assign the task to an employee.', variant: 'destructive' });
+        return;
+      }
+      assigneeId = assignedTo;
+      assigneeEmail = employees.find(e => e.uid === assignedTo)?.email;
+    } else {
+      // Employee assigns task to themselves
+      assigneeId = user.uid;
+      assigneeEmail = user.email;
     }
 
-    const assignee = employees.find(e => e.uid === assignedTo);
+    if (!assigneeEmail) {
+      toast({ title: 'Error', description: 'Could not find assignee email.', variant: 'destructive' });
+      return;
+    }
 
     try {
       await addDoc(collection(db, 'tasks'), {
@@ -107,8 +113,8 @@ export default function TaskList() {
         completed: false,
         createdAt: serverTimestamp(),
         userId: user.uid, // Task creator
-        assignedTo: currentUser.role === 'admin' ? assignedTo : user.uid,
-        assigneeEmail: currentUser.role === 'admin' ? assignee?.email : user.email,
+        assignedTo: assigneeId,
+        assigneeEmail: assigneeEmail,
       });
     } catch (e) {
       console.error('Error adding document: ', e);
@@ -123,7 +129,7 @@ export default function TaskList() {
       await updateDoc(taskRef, { completed: !completed });
     } catch (e) {
       console.error('Error updating document: ', e);
-      toast({ title: 'Error', description: 'Could not update task.', variant: 'destructive' });
+      toast({ title: 'Error', description: 'Could not update task status.', variant: 'destructive' });
     }
   };
 
@@ -135,13 +141,13 @@ export default function TaskList() {
       toast({ title: 'Success', description: 'Task updated.' });
     } catch (e) {
       console.error('Error updating document: ', e);
-      toast({ title: 'Error', description: 'Could not update task.', variant: 'destructive' });
+      toast({ title: 'Error', description: 'Could not update task text.', variant: 'destructive' });
     }
   };
 
   const handleDeleteTask = async (task: Task) => {
-    if (!user || currentUser?.role !== 'admin') {
-        toast({ title: 'Error', description: 'Only admins can delete tasks.', variant: 'destructive' });
+    if (!user || appUser?.role !== 'admin') {
+        toast({ title: 'Permission Denied', description: 'Only admins can delete tasks.', variant: 'destructive' });
         return;
     };
     const taskRef = doc(db, 'tasks', task.id);
@@ -159,8 +165,8 @@ export default function TaskList() {
   
 
   const handleClearCompleted = async () => {
-    if (!user || currentUser?.role !== 'admin') {
-      toast({ title: 'Error', description: 'Only admins can clear completed tasks.', variant: 'destructive' });
+    if (!user || appUser?.role !== 'admin') {
+      toast({ title: 'Permission Denied', description: 'Only admins can clear completed tasks.', variant: 'destructive' });
       return;
     };
     const completedTasks = tasks.filter(task => task.completed);
@@ -213,18 +219,19 @@ export default function TaskList() {
     <div className="w-full max-w-3xl mx-auto flex flex-col h-full py-8">
       <header className="mb-8">
         <h1 className="text-4xl font-bold font-headline text-center">
-          {currentUser?.role === 'admin' ? 'Team Tasks' : 'My Assigned Tasks'}
+          {appUser?.role === 'admin' ? 'Team Tasks' : 'My Assigned Tasks'}
         </h1>
         <p className="text-muted-foreground text-center mt-2">
-          {currentUser?.role === 'admin' ? 'Assign and track tasks for your team.' : 'Here are the tasks you need to complete.'}
+          {appUser?.role === 'admin' ? 'Assign and track tasks for your team.' : 'Here are the tasks you need to complete.'}
         </p>
       </header>
       
-      {currentUser?.role === 'admin' && (
-        <div className="mb-6">
-            <AddTaskForm onAddTask={handleAddTask} employees={employees} />
-        </div>
-      )}
+      <div className="mb-6">
+          <AddTaskForm 
+            onAddTask={handleAddTask} 
+            employees={appUser?.role === 'admin' ? employees : []} 
+          />
+      </div>
 
       {tasks.length === 0 ? (
         <EmptyState onAddTask={() => document.getElementById('new-task-input')?.focus()}/>
@@ -244,8 +251,8 @@ export default function TaskList() {
                   onToggleComplete={handleToggleComplete}
                   onDelete={handleDeleteTask}
                   onUpdateText={handleUpdateText}
-                  canEdit={currentUser?.role === 'admin' || task.assignedTo === user?.uid}
-                  canDelete={currentUser?.role === 'admin'}
+                  canEdit={appUser?.role === 'admin' || task.assignedTo === user?.uid}
+                  canDelete={appUser?.role === 'admin'}
                 />
               </motion.div>
             ))}
@@ -257,7 +264,7 @@ export default function TaskList() {
                 <h2 className="text-lg font-semibold text-muted-foreground font-headline">
                   Completed ({completedTasks.length})
                 </h2>
-                {currentUser?.role === 'admin' && (
+                {appUser?.role === 'admin' && (
                   <Button variant="ghost" size="sm" onClick={handleClearCompleted}>
                     Clear completed
                   </Button>
@@ -277,8 +284,8 @@ export default function TaskList() {
                       onToggleComplete={handleToggleComplete}
                       onDelete={handleDeleteTask}
                       onUpdateText={handleUpdateText}
-                      canEdit={currentUser?.role === 'admin' || task.assignedTo === user?.uid}
-                      canDelete={currentUser?.role === 'admin'}
+                      canEdit={appUser?.role === 'admin' || task.assignedTo === user?.uid}
+                      canDelete={appUser?.role === 'admin'}
                     />
                   </motion.div>
                 ))}

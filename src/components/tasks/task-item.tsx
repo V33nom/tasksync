@@ -1,13 +1,11 @@
 "use client";
 
-import { motion } from 'framer-motion';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { Pencil, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Task } from '@/lib/types';
 import EditTaskDialog from './edit-task-dialog';
-import { Badge } from '../ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 
 interface TaskItemProps {
@@ -29,7 +27,7 @@ export default function TaskItem({ task, onToggleComplete, onDelete, onUpdateTex
       <Checkbox
         id={`task-${task.id}`}
         checked={task.completed}
-        onCheckedChange={() => onToggleComplete(task.id, task.completed)}
+        onCheckedChange={() => onToggleComplete(task.id, !task.completed)}
         aria-label={task.completed ? 'Mark task as incomplete' : 'Mark task as complete'}
         className="h-6 w-6 rounded-full"
         disabled={!canEdit}
@@ -40,7 +38,7 @@ export default function TaskItem({ task, onToggleComplete, onDelete, onUpdateTex
           className={cn(
             "text-base transition-all",
             task.completed ? "text-muted-foreground line-through" : "text-foreground",
-            canEdit && "cursor-pointer"
+            canEdit && !task.completed && "cursor-pointer"
           )}
         >
           {task.text}

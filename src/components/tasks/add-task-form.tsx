@@ -15,12 +15,14 @@ interface AddTaskFormProps {
 export function AddTaskForm({ onAddTask, employees = [] }: AddTaskFormProps) {
   const [text, setText] = useState('');
   const [assignedTo, setAssignedTo] = useState<string | undefined>(undefined);
+  const showEmployeeSelect = employees.length > 0;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (text.trim()) {
       onAddTask(text, assignedTo);
       setText('');
+      setAssignedTo(undefined); // Reset assignee
     }
   };
 
@@ -43,12 +45,12 @@ export function AddTaskForm({ onAddTask, employees = [] }: AddTaskFormProps) {
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="e.g. Design the new landing page"
+          placeholder={showEmployeeSelect ? "e.g. Prepare quarterly report" : "e.g. Follow up with new client"}
           className="h-14 text-lg pl-5 pr-48 rounded-2xl shadow-lg focus-visible:ring-primary/50 focus-visible:ring-2 focus-visible:ring-offset-0"
           aria-label="New task input"
         />
         <div className="absolute top-1/2 right-3 -translate-y-1/2 flex items-center gap-2">
-          {employees.length > 0 && (
+          {showEmployeeSelect && (
               <Select onValueChange={setAssignedTo} value={assignedTo}>
                 <SelectTrigger className="w-[150px] h-10 rounded-xl bg-muted">
                     <UserPlus className="h-4 w-4 mr-2" />
@@ -68,7 +70,7 @@ export function AddTaskForm({ onAddTask, employees = [] }: AddTaskFormProps) {
             size="icon"
             className="rounded-xl h-10 w-10 bg-primary hover:bg-primary/90"
             aria-label="Add task"
-            disabled={!text.trim() || employees.length > 0 && !assignedTo}
+            disabled={!text.trim() || (showEmployeeSelect && !assignedTo)}
           >
             <Plus className="h-5 w-5" />
           </Button>

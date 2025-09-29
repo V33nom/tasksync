@@ -5,9 +5,9 @@ export interface Task {
   text: string;
   completed: boolean;
   createdAt: Timestamp;
-  userId: string; // The user who created the task (or is assigned to)
-  assignedTo?: string; // UID of the user the task is assigned to
-  assigneeEmail?: string; // Email of the user for display
+  userId: string; // The user who created the task
+  assignedTo: string; // UID of the user the task is assigned to
+  assigneeEmail: string; // Email of the user for display
 }
 
 export interface AppUser {
