@@ -89,17 +89,22 @@ export default function EmployeesPage() {
     });
   }, [employees, tasks]);
 
-  const handleDeleteEmployee = async (employee: EmployeeProgress) => {
+  const handleDeleteEmployeeTasks = async (employee: EmployeeProgress) => {
     try {
       const batch = writeBatch(db);
-
-      // 1. Delete the user document
-      const userDocRef = doc(db, 'users', employee.uid);
-      batch.delete(userDocRef);
-
-      // 2. Find and delete all tasks assigned to the user
+      
+      // Find and delete all tasks assigned to the user
       const tasksQuery = query(collection(db, 'tasks'), where('assignedTo', '==', employee.uid));
       const tasksSnapshot = await getDocs(tasksQuery);
+      
+      if (tasksSnapshot.empty) {
+        toast({
+            title: 'No Tasks to Delete',
+            description: `${employee.email} has no assigned tasks.`,
+        });
+        return;
+      }
+      
       tasksSnapshot.forEach((taskDoc) => {
         batch.delete(taskDoc.ref);
       });
@@ -107,14 +112,14 @@ export default function EmployeesPage() {
       await batch.commit();
 
       toast({
-        title: 'Employee Deleted',
-        description: `${employee.email} and all their assigned tasks have been removed.`,
+        title: 'Tasks Deleted',
+        description: `All tasks assigned to ${employee.email} have been removed.`,
       });
     } catch (e) {
-      console.error("Error deleting employee and tasks:", e);
+      console.error("Error deleting employee tasks:", e);
       toast({
         title: 'Error',
-        description: 'Could not delete employee and their tasks. Please try again.',
+        description: 'Could not delete employee tasks. Please try again.',
         variant: 'destructive',
       });
     }
@@ -180,31 +185,30 @@ export default function EmployeesPage() {
                 <div>
                   <div className="flex justify-between items-center mb-2">
                     <p className="text-sm text-muted-foreground">Overall Progress</p>
-                    <p className="text-sm font-medium">{employee.completedTasks} / {employee.totalTasks} tasks completed</p>
+                    <p className="text-sm font-medium">{employee.completedTasks} / {employee.totalTasks} tasks</p>
                   </div>
                   <Progress value={employee.averageProgress} className="h-3" />
                 </div>
-                <p className="text-sm font-bold text-right">{Math.round(employee.averageProgress)}% average completion</p>
+                 <p className="text-sm font-bold text-right">{Math.round(employee.averageProgress)}% average completion</p>
               </CardContent>
-              <CardFooter className="border-t pt-4">
+              <CardFooter className="border-t pt-4 flex justify-end">
                  <AlertDialog>
                     <AlertDialogTrigger asChild>
-                       <Button variant="destructive" className="w-full">
-                          <Trash2 className="mr-2 h-4 w-4" />
-                          Delete Employee
+                       <Button variant="ghost" size="icon" disabled={employee.totalTasks === 0}>
+                          <Trash2 className="h-4 w-4 text-destructive" />
                        </Button>
                     </AlertDialogTrigger>
                     <AlertDialogContent>
                        <AlertDialogHeader>
-                         <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                         <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                          <AlertDialogDescription>
-                           This action cannot be undone. This will permanently delete the employee <span className="font-bold">{employee.email}</span> and all of their <span className="font-bold">{employee.totalTasks}</span> assigned tasks.
+                           This action cannot be undone. This will permanently delete all <span className="font-bold">{employee.totalTasks}</span> tasks assigned to <span className="font-bold">{employee.email}</span>. The employee's account will not be affected.
                          </AlertDialogDescription>
                        </AlertDialogHeader>
                        <AlertDialogFooter>
                          <AlertDialogCancel>Cancel</AlertDialogCancel>
-                         <AlertDialogAction onClick={() => handleDeleteEmployee(employee)}>
-                           Yes, delete employee
+                         <AlertDialogAction onClick={() => handleDeleteEmployeeTasks(employee)}>
+                           Yes, delete tasks
                          </AlertDialogAction>
                        </AlertDialogFooter>
                     </AlertDialogContent>
