@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, doc, updateDoc, where } from 'firebase/firestore';
-import type { Task } from '@/lib/types';
+import type { Task, Priority } from '@/lib/types';
 import TaskItem from './task-item';
 import { AnimatePresence, motion } from 'framer-motion';
 import EmptyState from './empty-state';
@@ -83,14 +83,22 @@ export default function TaskList() {
     }
   };
 
-  const handleUpdateTask = async (id: string, newText: string, newStatus: Task['status'], newSummary: string | null, newProgress: number) => {
+  const handleUpdateTask = async (id: string, newText: string, newStatus: Task['status'], newSummary: string | null, newProgress: number, priority?: Priority, dueDate?: string | null) => {
     if (newText.trim() === '' || !user) return;
     const taskRef = doc(db, 'tasks', id);
     const isCompleted = newStatus === 'Completed';
     const progress = isCompleted ? 100 : newProgress;
 
     try {
-      await updateDoc(taskRef, { text: newText, status: newStatus, summary: newSummary, completed: isCompleted, progress: progress });
+      await updateDoc(taskRef, { 
+        text: newText, 
+        status: newStatus, 
+        summary: newSummary, 
+        completed: isCompleted, 
+        progress: progress,
+        priority: priority || 'Medium',
+        dueDate: dueDate || null,
+       });
       toast({ title: 'Success', description: 'Task updated.' });
     } catch (e) {
       console.error('Error updating document: ', e);

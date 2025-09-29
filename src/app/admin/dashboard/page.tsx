@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, orderBy, addDoc, serverTimestamp, doc, deleteDoc, updateDoc, writeBatch, where, getDocs } from 'firebase/firestore';
-import type { Task, AppUser } from '@/lib/types';
+import type { Task, AppUser, Priority } from '@/lib/types';
 import TaskItem from '@/components/tasks/task-item';
 import { AnimatePresence, motion } from 'framer-motion';
 import EmptyState from '@/components/tasks/empty-state';
@@ -146,7 +146,7 @@ export default function AdminDashboardPage() {
   }, [employees, getEmployeeTaskHistory]);
 
 
-  const addTaskToDb = async (text: string, assignedTo: string) => {
+  const addTaskToDb = async (text: string, assignedTo: string, priority?: Priority, dueDate?: string) => {
     if (!user) return;
     
     const assigneeEmail = employees.find(e => e.uid === assignedTo)?.email;
@@ -165,10 +165,12 @@ export default function AdminDashboardPage() {
       userId: user.uid, // Task creator (admin)
       assignedTo: assignedTo,
       assigneeEmail: assigneeEmail,
+      priority: priority || 'Medium',
+      dueDate: dueDate || null,
     });
   }
 
-  const handleAddTask = async (text: string, assignedTo?: string) => {
+  const handleAddTask = async (text: string, assignedTo?: string, priority?: Priority, dueDate?: string) => {
     if (text.trim() === '' || !user || !appUser || appUser.role !== 'admin') return;
     
     if (!assignedTo) {
@@ -177,14 +179,14 @@ export default function AdminDashboardPage() {
     }
 
     try {
-      await addTaskToDb(text, assignedTo);
+      await addTaskToDb(text, assignedTo, priority, dueDate);
     } catch (e) {
       console.error('Error adding document: ', e);
       toast({ title: 'Error', description: 'Could not add task.', variant: 'destructive' });
     }
   };
 
-  const handleBreakdownTask = async (text: string, assignedTo?: string) => {
+  const handleBreakdownTask = async (text: string, assignedTo?: string, priority?: Priority, dueDate?: string) => {
     if (text.trim() === '' || !user || !appUser || appUser.role !== 'admin') return;
     
     if (!assignedTo) {
@@ -215,6 +217,8 @@ export default function AdminDashboardPage() {
             userId: user.uid,
             assignedTo: assignedTo,
             assigneeEmail: assigneeEmail,
+            priority: priority || 'Medium',
+            dueDate: dueDate || null,
         });
       });
       await batch.commit();
@@ -240,11 +244,19 @@ export default function AdminDashboardPage() {
     await updateDoc(taskRef, { completed: !completed, status: newStatus, progress: newProgress });
   };
   
-  const handleUpdateTask = async (id: string, newText: string, newStatus: Task['status'], newSummary: string | null, newProgress: number) => {
+  const handleUpdateTask = async (id: string, newText: string, newStatus: Task['status'], newSummary: string | null, newProgress: number, priority?: Priority, dueDate?: string | null) => {
     const taskRef = doc(db, 'tasks', id);
     const isCompleted = newStatus === 'Completed';
     const progress = isCompleted ? 100 : newProgress;
-    await updateDoc(taskRef, { text: newText, status: newStatus, summary: newSummary, completed: isCompleted, progress: progress });
+    await updateDoc(taskRef, { 
+      text: newText, 
+      status: newStatus, 
+      summary: newSummary, 
+      completed: isCompleted, 
+      progress: progress,
+      priority: priority || 'Medium',
+      dueDate: dueDate || null,
+    });
     toast({ title: 'Success', description: 'Task updated.' });
   };
   

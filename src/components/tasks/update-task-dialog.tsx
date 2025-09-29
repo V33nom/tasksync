@@ -12,7 +12,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import type { Task } from '@/lib/types';
+import type { Task, Priority } from '@/lib/types';
 import { Textarea } from '../ui/textarea';
 import { Label } from '../ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
@@ -24,7 +24,7 @@ import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 
 interface UpdateTaskDialogProps {
   task: Task;
-  onUpdateTask: (id: string, newText: string, newStatus: Task['status'], newSummary: string | null, newProgress: number) => void;
+  onUpdateTask: (id: string, newText: string, newStatus: Task['status'], newSummary: string | null, newProgress: number, priority?: Priority, dueDate?: string | null) => void;
   children: ReactNode;
 }
 
@@ -66,7 +66,7 @@ export function UpdateTaskDialog({ task, onUpdateTask, children }: UpdateTaskDia
         }
         setIsAiValidating(false);
     }
-    onUpdateTask(task.id, task.text, newStatus, newSummary, newProgress);
+    onUpdateTask(task.id, task.text, newStatus, newSummary, newProgress, task.priority, task.dueDate);
     setIsOpen(false);
   };
 

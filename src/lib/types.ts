@@ -1,5 +1,7 @@
 import type { Timestamp } from "firebase/firestore";
 
+export type Priority = 'Low' | 'Medium' | 'High';
+
 export interface Task {
   id: string;
   text: string;
@@ -11,6 +13,8 @@ export interface Task {
   userId: string; // The user who created the task
   assignedTo: string; // UID of the user the task is assigned to
   assigneeEmail: string; // Email of the user for display
+  priority?: Priority;
+  dueDate?: string | null;
 }
 
 export interface AppUser {

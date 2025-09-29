@@ -1,20 +1,20 @@
 "use-client";
 
-import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Trash2, Flag, Calendar } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { Task } from '@/lib/types';
+import type { Task, Priority } from '@/lib/types';
 import EditTaskDialog from './edit-task-dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { Badge } from '../ui/badge';
 import { UpdateTaskDialog } from './update-task-dialog';
+import { format } from 'date-fns';
 
 interface TaskItemProps {
   task: Task;
   onToggleComplete: (id: string, completed: boolean) => void;
   onDelete: (task: Task) => void;
-  onUpdateTask: (id: string, newText: string, newStatus: Task['status'], newSummary: string | null, newProgress: number) => void;
+  onUpdateTask: (id: string, newText: string, newStatus: Task['status'], newSummary: string | null, newProgress: number, priority?: Priority, dueDate?: string | null) => void;
   canEdit: boolean;
   canDelete: boolean;
 }
@@ -24,11 +24,13 @@ export default function TaskItem({ task, onToggleComplete, onDelete, onUpdateTas
     return email ? email.substring(0, 2).toUpperCase() : "??";
   };
   
-  const statusColors: Record<Task['status'], string> = {
-    'Not Started': 'bg-gray-500',
-    'In Progress': 'bg-blue-500',
-    'Completed': 'bg-green-500',
+  const priorityColors: Record<Priority, string> = {
+    'Low': 'text-green-500',
+    'Medium': 'text-yellow-500',
+    'High': 'text-red-500',
   }
+
+  const isOverdue = task.dueDate && new Date(task.dueDate) < new Date() && task.status !== 'Completed';
 
   const DialogComponent = canEdit ? EditTaskDialog : UpdateTaskDialog;
 
@@ -54,9 +56,23 @@ export default function TaskItem({ task, onToggleComplete, onDelete, onUpdateTas
               {task.status}
             </Badge>
           </div>
-            { task.progress > 0 && task.status !== 'Completed' && (
-                <p className="text-xs text-muted-foreground mt-1">{task.progress}% complete</p>
+          <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
+            {task.priority && (
+                <div className={cn("flex items-center gap-1", priorityColors[task.priority])}>
+                    <Flag className="h-3 w-3"/>
+                    <span>{task.priority}</span>
+                </div>
             )}
+            {task.dueDate && (
+                 <div className={cn("flex items-center gap-1", isOverdue && "text-red-500 font-semibold")}>
+                    <Calendar className="h-3 w-3"/>
+                    <span>{format(new Date(task.dueDate), "MMM dd")}</span>
+                </div>
+            )}
+            { task.progress > 0 && task.status !== 'Completed' && (
+                <p>{task.progress}% complete</p>
+            )}
+          </div>
           {task.assigneeEmail && (
              <div className="flex items-center gap-2 mt-2">
                <Avatar className="h-5 w-5">
