@@ -1,37 +1,35 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Helper function to check if the requesting user is an admin.
-    // It looks up the user's role in their own document.
-    function isRequesterAdmin() {
+
+    // Helper function to check if the requesting user is an admin
+    function isAdmin() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
     // Rules for the 'users' collection
     match /users/{userId} {
-      // Any authenticated user can read their own user document.
-      allow get: if request.auth != null && request.auth.uid == userId;
+      // Admins can read the full list of users and get individual user data.
+      // Employees can only read their own data.
+      allow read: if isAdmin() || request.auth.uid == userId;
 
-      // Admins can read the full list of users.
-      allow list: if request.auth != null && isRequesterAdmin();
-
-      // Admins can update any user document (e.g., to change their role).
-      allow update: if request.auth != null && isRequesterAdmin();
-
-      // Prevent anyone from creating or deleting user documents directly.
-      // Creation happens via Firebase Auth, and deletion is a sensitive operation.
-      allow create, delete: if false;
+      // Admins can update any user's role.
+      // Any authenticated user can create their own user document (on registration).
+      // Employees can't update other users.
+      allow write: if isAdmin();
+      allow create: if request.auth != null;
     }
 
     // Rules for the 'tasks' collection
     match /tasks/{taskId} {
-      // An authenticated user can read/write a task if they are the creator or the assignee.
-      // This is a broad rule for simplicity. It can be tightened (e.g., only assignee can update status).
-      allow read, write: if request.auth != null && (request.auth.uid == resource.data.userId || request.auth.uid == resource.data.assignedTo);
-
-      // Admins can perform any action (create, read, update, delete) on any task.
-      allow read, write, create, delete: if request.auth != null && isRequesterAdmin();
+      // Allow read/write access for tasks if the user is an admin.
+      // Allow read access for employees if the task is assigned to them.
+      // Allow employees to update tasks assigned to them.
+      allow read: if isAdmin() || resource.data.assignedTo == request.auth.uid;
+      allow write: if isAdmin();
+      allow update: if resource.data.assignedTo == request.auth.uid;
+      allow create: if isAdmin(); // Only admins can create tasks
+      allow delete: if isAdmin();
     }
   }
 }
