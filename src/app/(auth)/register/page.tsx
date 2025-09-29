@@ -54,6 +54,8 @@ export default function RegisterPage() {
       let description = "An unexpected error occurred. Please try again.";
       if (error.code === 'auth/email-already-in-use') {
         description = "This email is already in use. Please try logging in.";
+      } else if (error.code === 'auth/operation-not-allowed') {
+        description = "Email/password sign-in is not enabled. Please enable it in the Firebase console.";
       }
       toast({
         title: "Registration Failed",
