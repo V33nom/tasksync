@@ -94,7 +94,10 @@ export default function EmployeesPage() {
   
   const handleClearCompleted = async () => {
     const completedTasks = tasks.filter(task => task.status === 'Completed');
-    if (completedTasks.length === 0) return;
+    if (completedTasks.length === 0) {
+      toast({ title: 'No completed tasks to clear', variant: 'default' });
+      return;
+    };
 
     const batch = writeBatch(db);
     completedTasks.forEach(task => {
@@ -133,12 +136,10 @@ export default function EmployeesPage() {
             <h1 className="text-3xl font-bold font-headline">Employee Progress</h1>
             <p className="text-muted-foreground">Track task completion across your team.</p>
         </div>
-         {completedTasksCount > 0 && (
-            <Button variant="outline" onClick={handleClearCompleted}>
-                <Trash2 className="mr-2 h-4 w-4" />
-                Clear {completedTasksCount} Completed Task(s)
-            </Button>
-        )}
+        <Button variant="outline" onClick={handleClearCompleted} disabled={completedTasksCount === 0}>
+            <Trash2 className="mr-2 h-4 w-4" />
+            Clear {completedTasksCount > 0 ? `${completedTasksCount} ` : ''}Completed Task(s)
+        </Button>
       </div>
 
       {employeeProgressData.length === 0 ? (
@@ -159,7 +160,7 @@ export default function EmployeesPage() {
                     </Avatar>
                     <span className="truncate">{employee.email}</span>
                 </CardTitle>
-              </CardHeader>
+              </Header>
               <CardContent className="space-y-4">
                 <div>
                   <div className="flex justify-between items-center mb-2">
