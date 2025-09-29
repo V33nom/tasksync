@@ -93,7 +93,6 @@ export default function EmployeesPage() {
     try {
       const batch = writeBatch(db);
       
-      // Find and delete all tasks assigned to the user
       const tasksQuery = query(collection(db, 'tasks'), where('assignedTo', '==', employee.uid));
       const tasksSnapshot = await getDocs(tasksQuery);
       
@@ -183,35 +182,35 @@ export default function EmployeesPage() {
               </CardHeader>
               <CardContent className="space-y-4 flex-grow">
                 <div>
-                  <div className="flex justify-between items-center mb-2">
-                    <p className="text-sm text-muted-foreground">Overall Progress</p>
-                    <p className="text-sm font-medium">{employee.completedTasks} / {employee.totalTasks} tasks</p>
-                  </div>
+                  <p className="text-sm text-muted-foreground mb-2">Overall Progress</p>
                   <Progress value={employee.averageProgress} className="h-3" />
                 </div>
-                 <div className="flex justify-end items-center gap-2 text-sm font-bold">
-                     <span>{Math.round(employee.averageProgress)}% average completion</span>
-                     <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                           <Button variant="ghost" size="icon" className="h-8 w-8" disabled={employee.totalTasks === 0}>
-                              <Trash2 className="h-4 w-4 text-destructive" />
-                           </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                           <AlertDialogHeader>
-                             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                             <AlertDialogDescription>
-                               This action cannot be undone. This will permanently delete all <span className="font-bold">{employee.totalTasks}</span> tasks assigned to <span className="font-bold">{employee.email}</span>.
-                             </AlertDialogDescription>
-                           </AlertDialogHeader>
-                           <AlertDialogFooter>
-                             <AlertDialogCancel>Cancel</AlertDialogCancel>
-                             <AlertDialogAction onClick={() => handleDeleteEmployeeTasks(employee)}>
-                               Yes, delete tasks
-                             </AlertDialogAction>
-                           </AlertDialogFooter>
-                        </AlertDialogContent>
-                     </AlertDialog>
+                 <div className="flex justify-between items-center text-sm">
+                    <p className="text-muted-foreground"><span className="font-bold text-foreground">{employee.completedTasks} / {employee.totalTasks}</span> tasks completed</p>
+                    <div className="flex items-center gap-2">
+                        <span className="font-bold text-muted-foreground">{Math.round(employee.averageProgress)}%</span>
+                        <AlertDialog>
+                           <AlertDialogTrigger asChild>
+                              <Button variant="ghost" size="icon" className="h-8 w-8" disabled={employee.totalTasks === 0}>
+                                 <Trash2 className="h-4 w-4 text-destructive" />
+                              </Button>
+                           </AlertDialogTrigger>
+                           <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  This action cannot be undone. This will permanently delete all <span className="font-bold">{employee.totalTasks}</span> tasks assigned to <span className="font-bold">{employee.email}</span>.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction onClick={() => handleDeleteEmployeeTasks(employee)}>
+                                  Yes, delete tasks
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                           </AlertDialogContent>
+                        </AlertDialog>
+                    </div>
                  </div>
               </CardContent>
             </Card>
