@@ -2,14 +2,16 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, onSnapshot, query, where, writeBatch, doc } from 'firebase/firestore';
 import type { Task, AppUser } from '@/lib/types';
 import { useAuth } from '@/components/providers/auth-provider';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Loader2, Terminal, Users } from 'lucide-react';
+import { Loader2, Terminal, Users, Trash2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
 
 interface EmployeeProgress extends AppUser {
   totalTasks: number;
@@ -23,6 +25,7 @@ export default function EmployeesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { user, appUser } = useAuth();
+  const { toast } = useToast();
 
   useEffect(() => {
     if (!user || appUser?.role !== 'admin') {
@@ -85,6 +88,22 @@ export default function EmployeesPage() {
     });
   }, [employees, tasks]);
 
+  const completedTasksCount = useMemo(() => {
+    return tasks.filter(task => task.status === 'Completed').length;
+  }, [tasks]);
+  
+  const handleClearCompleted = async () => {
+    const completedTasks = tasks.filter(task => task.status === 'Completed');
+    if (completedTasks.length === 0) return;
+
+    const batch = writeBatch(db);
+    completedTasks.forEach(task => {
+      batch.delete(doc(db, 'tasks', task.id));
+    });
+    await batch.commit();
+    toast({ title: 'Completed tasks cleared', description: `${completedTasks.length} tasks have been removed.` });
+  };
+
   const getInitials = (email: string | null) => {
     return email ? email.substring(0, 2).toUpperCase() : "NA";
   };
@@ -109,9 +128,17 @@ export default function EmployeesPage() {
 
   return (
     <div className="w-full">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold font-headline">Employee Progress</h1>
-        <p className="text-muted-foreground">Track task completion across your team.</p>
+      <div className="mb-8 flex justify-between items-center">
+        <div>
+            <h1 className="text-3xl font-bold font-headline">Employee Progress</h1>
+            <p className="text-muted-foreground">Track task completion across your team.</p>
+        </div>
+         {completedTasksCount > 0 && (
+            <Button variant="outline" onClick={handleClearCompleted}>
+                <Trash2 className="mr-2 h-4 w-4" />
+                Clear {completedTasksCount} Completed Task(s)
+            </Button>
+        )}
       </div>
 
       {employeeProgressData.length === 0 ? (
