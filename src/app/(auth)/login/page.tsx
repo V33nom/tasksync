@@ -70,9 +70,13 @@ export default function LoginPage() {
 
     } catch (error: any) {
       console.error(error);
+      let description = "An unexpected error occurred. Please try again.";
+      if (error.code === 'auth/invalid-credential') {
+        description = "Invalid email or password. Please try again.";
+      }
       toast({
         title: "Login Failed",
-        description: "Invalid email or password. Please try again.",
+        description: description,
         variant: "destructive",
       });
     } finally {
