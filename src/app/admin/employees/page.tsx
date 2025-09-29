@@ -6,7 +6,7 @@ import { collection, onSnapshot, query, where, writeBatch, doc, getDocs } from '
 import type { Task, AppUser } from '@/lib/types';
 import { useAuth } from '@/components/providers/auth-provider';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Loader2, Terminal, Users, Trash2 } from 'lucide-react';
+import { Loader2, Terminal, Users, Trash2, ClipboardList } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -181,12 +181,18 @@ export default function EmployeesPage() {
         </div>
       </div>
 
-      {employeeProgressData.length === 0 ? (
+      {employees.length === 0 ? (
          <Card className="flex flex-col items-center justify-center p-8 border-dashed">
             <Users className="h-16 w-16 text-muted-foreground mb-4" />
             <h3 className="text-xl font-semibold">No Employees Found</h3>
             <p className="text-muted-foreground">Register new employees to see their progress here.</p>
          </Card>
+      ) : tasks.length === 0 ? (
+        <Card className="flex flex-col items-center justify-center p-8 border-dashed">
+           <ClipboardList className="h-16 w-16 text-muted-foreground mb-4" />
+           <h3 className="text-xl font-semibold">No Tasks Found</h3>
+           <p className="text-muted-foreground">Assign tasks from the dashboard to see employee progress.</p>
+        </Card>
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {employeeProgressData.map(employee => (
