@@ -132,10 +132,6 @@ export default function LoginPage() {
           <Link href="/register/employee" className="underline text-primary">
             Register as Employee
           </Link>
-           <span>or</span>
-           <Link href="/register/admin" className="underline text-primary">
-            Register as Admin
-          </Link>
         </div>
       </CardContent>
     </Card>
