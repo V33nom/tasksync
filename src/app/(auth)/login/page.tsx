@@ -16,11 +16,13 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import Link from "next/link";
 import { signInWithEmailAndPassword } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
+import { doc, getDoc } from "firebase/firestore";
+import type { AppUser } from "@/lib/types";
 
 const formSchema = z.object({
   email: z.string().email({ message: "Invalid email address." }),
@@ -43,12 +45,29 @@ export default function LoginPage() {
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, values.email, values.password);
-      toast({
-        title: "Welcome back!",
-        description: "You've successfully logged in.",
-      });
-      router.push("/");
+      const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
+      const user = userCredential.user;
+
+      // Check user role
+      const userDocRef = doc(db, 'users', user.uid);
+      const userDoc = await getDoc(userDocRef);
+
+      if (userDoc.exists()) {
+        const appUser = userDoc.data() as AppUser;
+        toast({
+          title: "Welcome back!",
+          description: "You've successfully logged in.",
+        });
+
+        if (appUser.role === 'admin') {
+          router.push("/admin/dashboard");
+        } else {
+          router.push("/");
+        }
+      } else {
+        throw new Error("User data not found.");
+      }
+
     } catch (error: any) {
       console.error(error);
       toast({
@@ -104,10 +123,14 @@ export default function LoginPage() {
             </Button>
           </form>
         </Form>
-        <div className="mt-6 text-center text-sm">
-          Don&apos;t have an account?{" "}
-          <Link href="/register" className="underline text-primary">
-            Register here
+        <div className="mt-6 text-center text-sm space-x-1">
+          <span>Don&apos;t have an account?</span>
+          <Link href="/register/employee" className="underline text-primary">
+            Register as Employee
+          </Link>
+           <span>or</span>
+           <Link href="/register/admin" className="underline text-primary">
+            Register as Admin
           </Link>
         </div>
       </CardContent>

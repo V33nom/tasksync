@@ -4,7 +4,7 @@ import { ClipboardList, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface EmptyStateProps {
-    onAddTask: () => void;
+    onAddTask?: () => void;
 }
 
 export default function EmptyState({ onAddTask }: EmptyStateProps) {
@@ -14,10 +14,12 @@ export default function EmptyState({ onAddTask }: EmptyStateProps) {
             <ClipboardList className="h-16 w-16 text-muted-foreground" strokeWidth={1} />
             <h3 className="text-2xl font-bold tracking-tight font-headline">No tasks yet</h3>
             <p className="text-sm text-muted-foreground">Get started by adding your first task.</p>
-            <Button className="mt-4" onClick={onAddTask}>
-                <Plus className="mr-2 h-4 w-4" />
-                Add your first task
-            </Button>
+            {onAddTask && (
+                <Button className="mt-4" onClick={onAddTask}>
+                    <Plus className="mr-2 h-4 w-4" />
+                    Add your first task
+                </Button>
+            )}
         </div>
     </div>
   );

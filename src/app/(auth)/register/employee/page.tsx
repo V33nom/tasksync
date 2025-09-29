@@ -21,14 +21,14 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
-import { collection, doc, getDocs, setDoc } from "firebase/firestore";
+import { doc, setDoc } from "firebase/firestore";
 
 const formSchema = z.object({
   email: z.string().email({ message: "Please enter a valid email address." }),
   password: z.string().min(6, { message: "Password must be at least 6 characters long." }),
 });
 
-export default function RegisterPage() {
+export default function RegisterEmployeePage() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
@@ -47,18 +47,10 @@ export default function RegisterPage() {
       const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
       const user = userCredential.user;
 
-      // Check if this is the first user
-      const usersCollection = collection(db, "users");
-      const userDocs = await getDocs(usersCollection);
-      const isFirstUser = userDocs.empty;
-      
-      const userRole = isFirstUser ? 'admin' : 'employee';
-
-      // Add user to 'users' collection
       await setDoc(doc(db, "users", user.uid), {
         uid: user.uid,
         email: user.email,
-        role: userRole,
+        role: 'employee',
       });
 
       toast({
@@ -71,8 +63,6 @@ export default function RegisterPage() {
       let description = "An unexpected error occurred. Please try again.";
       if (error.code === 'auth/email-already-in-use') {
         description = "This email is already in use. Please try logging in.";
-      } else if (error.code === 'auth/operation-not-allowed') {
-        description = "Email/password sign-in is not enabled. Please enable it in the Firebase console.";
       }
       toast({
         title: "Registration Failed",
@@ -87,9 +77,9 @@ export default function RegisterPage() {
   return (
     <Card className="mx-auto max-w-sm w-full shadow-2xl">
       <CardHeader>
-        <CardTitle className="text-3xl font-bold font-headline">Create an Account</CardTitle>
+        <CardTitle className="text-3xl font-bold font-headline">Create Employee Account</CardTitle>
         <CardDescription>
-          Join TaskFlow to collaborate on tasks in real-time.
+          Join TaskFlow to view your assigned tasks.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -102,7 +92,7 @@ export default function RegisterPage() {
                 <FormItem>
                   <FormLabel>Email</FormLabel>
                   <FormControl>
-                    <Input placeholder="name@example.com" {...field} />
+                    <Input placeholder="employee@example.com" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -123,7 +113,7 @@ export default function RegisterPage() {
             />
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Create Account
+              Create Employee Account
             </Button>
           </form>
         </Form>

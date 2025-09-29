@@ -8,23 +8,23 @@ import TaskList from '@/components/tasks/task-list';
 import { PageSkeleton } from '@/components/layout/page-skeleton';
 
 export default function Home() {
-  const { user, loading } = useAuth();
+  const { user, appUser, loading } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
-    if (!loading && !user) {
-      router.push('/login');
+    if (!loading) {
+      if (!user) {
+        router.push('/login');
+      } else if (appUser?.role === 'admin') {
+        router.push('/admin/dashboard');
+      }
     }
-  }, [user, loading, router]);
+  }, [user, appUser, loading, router]);
 
-  if (loading) {
+  if (loading || !user || appUser?.role === 'admin') {
     return <PageSkeleton />;
   }
   
-  if (!user) {
-    return null; // or a login redirect component
-  }
-
   return (
     <div className="flex min-h-screen w-full flex-col bg-background">
       <Header />

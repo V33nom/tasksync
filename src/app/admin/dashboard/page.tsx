@@ -1,0 +1,220 @@
+"use client";
+
+import { useState, useEffect, useMemo } from 'react';
+import { db } from '@/lib/firebase';
+import { collection, onSnapshot, query, orderBy, addDoc, serverTimestamp, doc, deleteDoc, updateDoc, writeBatch, where } from 'firebase/firestore';
+import type { Task, AppUser } from '@/lib/types';
+import TaskItem from '@/components/tasks/task-item';
+import { AnimatePresence, motion } from 'framer-motion';
+import EmptyState from '@/components/tasks/empty-state';
+import { AddTaskForm } from '@/components/tasks/add-task-form';
+import { useToast } from '@/hooks/use-toast';
+import { Button } from '@/components/ui/button';
+import { TaskListSkeleton } from '@/components/tasks/task-list-skeleton';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Terminal } from 'lucide-react';
+import { useAuth } from '@/components/providers/auth-provider';
+
+export default function AdminDashboardPage() {
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [employees, setEmployees] = useState<AppUser[]>([]);
+  const { toast } = useToast();
+  const { user, appUser } = useAuth();
+
+  useEffect(() => {
+    if (!user || appUser?.role !== 'admin') return;
+
+    const usersCollection = collection(db, 'users');
+    const q = query(usersCollection, where("role", "==", "employee"));
+    const unsubscribeEmployees = onSnapshot(q, (snapshot) => {
+      const usersData: AppUser[] = [];
+      snapshot.forEach((doc) => usersData.push(doc.data() as AppUser));
+      setEmployees(usersData);
+    });
+    
+    return () => unsubscribeEmployees();
+  }, [user, appUser]);
+
+  useEffect(() => {
+    if (!user || appUser?.role !== 'admin') return;
+
+    setLoading(true);
+    const tasksCollection = collection(db, 'tasks');
+    const q = query(tasksCollection, orderBy('createdAt', 'desc'));
+    
+    const unsubscribe = onSnapshot(
+      q,
+      (querySnapshot) => {
+        const tasksData: Task[] = [];
+        querySnapshot.forEach((doc) => {
+          tasksData.push({ id: doc.id, ...doc.data() } as Task);
+        });
+        setTasks(tasksData);
+        setLoading(false);
+        setError(null);
+      },
+      (err) => {
+        console.error(err);
+        setError('Could not load tasks. Please check your Firestore security rules.');
+        setLoading(false);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [user, appUser]);
+
+  const handleAddTask = async (text: string, assignedTo?: string) => {
+    if (text.trim() === '' || !user || !appUser || appUser.role !== 'admin') return;
+    
+    if (!assignedTo) {
+      toast({ title: 'Assignment Required', description: 'Please assign the task to an employee.', variant: 'destructive' });
+      return;
+    }
+    
+    const assigneeEmail = employees.find(e => e.uid === assignedTo)?.email;
+
+    if (!assigneeEmail) {
+      toast({ title: 'Error', description: 'Could not find assignee email.', variant: 'destructive' });
+      return;
+    }
+
+    try {
+      await addDoc(collection(db, 'tasks'), {
+        text,
+        completed: false,
+        createdAt: serverTimestamp(),
+        userId: user.uid, // Task creator (admin)
+        assignedTo: assignedTo,
+        assigneeEmail: assigneeEmail,
+      });
+    } catch (e) {
+      console.error('Error adding document: ', e);
+      toast({ title: 'Error', description: 'Could not add task.', variant: 'destructive' });
+    }
+  };
+
+  const handleToggleComplete = async (id: string, completed: boolean) => {
+    const taskRef = doc(db, 'tasks', id);
+    await updateDoc(taskRef, { completed: !completed });
+  };
+  
+  const handleUpdateText = async (id: string, newText: string) => {
+    const taskRef = doc(db, 'tasks', id);
+    await updateDoc(taskRef, { text: newText });
+    toast({ title: 'Success', description: 'Task updated.' });
+  };
+  
+  const handleDeleteTask = async (task: Task) => {
+    const taskRef = doc(db, 'tasks', task.id);
+    await deleteDoc(taskRef);
+    toast({ title: 'Task deleted', description: `"${task.text}" has been removed.` });
+  };
+
+  const handleClearCompleted = async () => {
+    const completedTasks = tasks.filter(task => task.completed);
+    if (completedTasks.length === 0) return;
+
+    const batch = writeBatch(db);
+    completedTasks.forEach(task => {
+      batch.delete(doc(db, 'tasks', task.id));
+    });
+    await batch.commit();
+    toast({ title: 'Completed tasks cleared', description: `${completedTasks.length} tasks have been removed.` });
+  };
+
+  const { activeTasks, completedTasks } = useMemo(() => {
+    const active = tasks.filter((task) => !task.completed);
+    const completed = tasks.filter((task) => task.completed);
+    return { activeTasks: active, completedTasks: completed };
+  }, [tasks]);
+
+  if (loading) return <TaskListSkeleton />;
+
+  if (error) {
+    return (
+      <Alert variant="destructive">
+        <Terminal className="h-4 w-4" />
+        <AlertTitle>Something went wrong!</AlertTitle>
+        <AlertDescription>{error}</AlertDescription>
+      </Alert>
+    );
+  }
+
+  return (
+    <div className="w-full">
+        <div className="mb-8">
+            <h1 className="text-3xl font-bold font-headline">Admin Dashboard</h1>
+            <p className="text-muted-foreground">Assign and track all team tasks.</p>
+        </div>
+        
+        <div className="mb-6">
+            <AddTaskForm 
+                onAddTask={handleAddTask} 
+                employees={employees} 
+            />
+        </div>
+
+        {tasks.length === 0 ? (
+            <EmptyState onAddTask={() => document.getElementById('new-task-input')?.focus()}/>
+        ) : (
+            <div className="flex-grow">
+            <AnimatePresence>
+                {activeTasks.map((task) => (
+                <motion.div
+                    key={task.id}
+                    layout
+                    initial={{ opacity: 0, y: 20, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.2 } }}
+                >
+                    <TaskItem
+                    task={task}
+                    onToggleComplete={handleToggleComplete}
+                    onDelete={handleDeleteTask}
+                    onUpdateText={handleUpdateText}
+                    canEdit={true}
+                    canDelete={true}
+                    />
+                </motion.div>
+                ))}
+            </AnimatePresence>
+            
+            {completedTasks.length > 0 && (
+                <div className="mt-8">
+                <div className="flex justify-between items-center mb-4">
+                    <h2 className="text-lg font-semibold text-muted-foreground font-headline">
+                    Completed ({completedTasks.length})
+                    </h2>
+                    <Button variant="ghost" size="sm" onClick={handleClearCompleted}>
+                        Clear completed
+                    </Button>
+                </div>
+                <AnimatePresence>
+                    {completedTasks.map((task) => (
+                    <motion.div
+                        key={task.id}
+                        layout
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0, transition: { duration: 0.2 } }}
+                    >
+                        <TaskItem
+                        task={task}
+                        onToggleComplete={handleToggleComplete}
+                        onDelete={handleDeleteTask}
+                        onUpdateText={handleUpdateText}
+                        canEdit={true}
+                        canDelete={true}
+                        />
+                    </motion.div>
+                    ))}
+                </AnimatePresence>
+                </div>
+            )}
+            </div>
+        )}
+    </div>
+  );
+}
