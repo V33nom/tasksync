@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, query, orderBy, doc, updateDoc, where } from 'firebase/firestore';
+import { collection, onSnapshot, query, doc, updateDoc, where } from 'firebase/firestore';
 import type { Task } from '@/lib/types';
 import TaskItem from './task-item';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -29,10 +29,9 @@ export default function TaskList() {
 
     if (appUser.role === 'admin') {
       // Admin sees all tasks on their dashboard, this component is for employees
-      q = query(tasksCollection, where('assignedTo', '==', user.uid), orderBy('createdAt', 'desc'));
+      q = query(tasksCollection, where('assignedTo', '==', user.uid));
     } else {
       // Employee only sees tasks assigned to them.
-      // Removed orderBy to avoid needing a composite index.
       q = query(tasksCollection, where('assignedTo', '==', user.uid));
     }
     
@@ -74,19 +73,21 @@ export default function TaskList() {
   const handleToggleComplete = async (id: string, completed: boolean) => {
     if (!user) return;
     const taskRef = doc(db, 'tasks', id);
+    const newStatus = !completed ? 'Completed' : 'In Progress';
     try {
-      await updateDoc(taskRef, { completed: !completed });
+      await updateDoc(taskRef, { completed: !completed, status: newStatus });
     } catch (e) {
       console.error('Error updating document: ', e);
       toast({ title: 'Error', description: 'Could not update task status.', variant: 'destructive' });
     }
   };
 
-  const handleUpdateText = async (id: string, newText: string) => {
+  const handleUpdateTask = async (id: string, newText: string, newStatus: Task['status'], newSummary: string | null) => {
     if (newText.trim() === '' || !user) return;
     const taskRef = doc(db, 'tasks', id);
+    const isCompleted = newStatus === 'Completed';
     try {
-      await updateDoc(taskRef, { text: newText });
+      await updateDoc(taskRef, { text: newText, status: newStatus, summary: newSummary, completed: isCompleted });
       toast({ title: 'Success', description: 'Task updated.' });
     } catch (e) {
       console.error('Error updating document: ', e);
@@ -95,8 +96,8 @@ export default function TaskList() {
   };
 
   const { activeTasks, completedTasks } = useMemo(() => {
-    const active = tasks.filter((task) => !task.completed);
-    const completed = tasks.filter((task) => task.completed);
+    const active = tasks.filter((task) => task.status !== 'Completed');
+    const completed = tasks.filter((task) => task.status === 'Completed');
     return { activeTasks: active, completedTasks: completed };
   }, [tasks]);
 
@@ -120,11 +121,11 @@ export default function TaskList() {
     <div className="w-full max-w-3xl mx-auto flex flex-col h-full py-8">
       <header className="mb-8">
         <h1 className="text-4xl font-bold font-headline text-center">My Assigned Tasks</h1>
-        <p className="text-muted-foreground text-center mt-2">Here are the tasks you need to complete.</p>
+        <p className="text-muted-foreground text-center mt-2">Here are the tasks you need to complete. Click a task to update its status.</p>
       </header>
       
       {tasks.length === 0 ? (
-        <EmptyState onAddTask={() => {}}/>
+        <EmptyState />
       ) : (
         <div className="flex-grow">
           <AnimatePresence>
@@ -140,8 +141,8 @@ export default function TaskList() {
                   task={task}
                   onToggleComplete={handleToggleComplete}
                   onDelete={() => {}}
-                  onUpdateText={handleUpdateText}
-                  canEdit={task.assignedTo === user?.uid}
+                  onUpdateTask={handleUpdateTask}
+                  canEdit={false}
                   canDelete={false}
                 />
               </motion.div>
@@ -168,8 +169,8 @@ export default function TaskList() {
                       task={task}
                       onToggleComplete={handleToggleComplete}
                       onDelete={() => {}}
-                      onUpdateText={handleUpdateText}
-                      canEdit={task.assignedTo === user?.uid}
+                      onUpdateTask={handleUpdateTask}
+                      canEdit={false}
                       canDelete={false}
                     />
                   </motion.div>

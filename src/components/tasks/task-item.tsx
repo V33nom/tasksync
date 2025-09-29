@@ -1,4 +1,4 @@
-"use client";
+"use-client";
 
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
@@ -7,66 +7,77 @@ import { cn } from '@/lib/utils';
 import type { Task } from '@/lib/types';
 import EditTaskDialog from './edit-task-dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
+import { Badge } from '../ui/badge';
+import { UpdateTaskDialog } from './update-task-dialog';
 
 interface TaskItemProps {
   task: Task;
   onToggleComplete: (id: string, completed: boolean) => void;
   onDelete: (task: Task) => void;
-  onUpdateText: (id: string, newText: string) => void;
+  onUpdateTask: (id: string, newText: string, newStatus: Task['status'], newSummary: string | null) => void;
   canEdit: boolean;
   canDelete: boolean;
 }
 
-export default function TaskItem({ task, onToggleComplete, onDelete, onUpdateText, canEdit, canDelete }: TaskItemProps) {
+export default function TaskItem({ task, onToggleComplete, onDelete, onUpdateTask, canEdit, canDelete }: TaskItemProps) {
   const getInitials = (email: string | null | undefined) => {
     return email ? email.substring(0, 2).toUpperCase() : "??";
   };
+  
+  const statusColors: Record<Task['status'], string> = {
+    'Not Started': 'bg-gray-500',
+    'In Progress': 'bg-blue-500',
+    'Completed': 'bg-green-500',
+  }
+
+  const DialogComponent = canEdit && canDelete ? EditTaskDialog : UpdateTaskDialog;
 
   return (
-    <div className="group flex items-center gap-4 p-3 my-1 rounded-2xl transition-colors hover:bg-muted/80">
-      <Checkbox
-        id={`task-${task.id}`}
-        checked={task.completed}
-        onCheckedChange={() => onToggleComplete(task.id, !task.completed)}
-        aria-label={task.completed ? 'Mark task as incomplete' : 'Mark task as complete'}
-        className="h-6 w-6 rounded-full"
-        disabled={!canEdit}
-      />
-      <div className="flex-1">
-        <label
-          htmlFor={`task-${task.id}`}
-          className={cn(
-            "text-base transition-all",
-            task.completed ? "text-muted-foreground line-through" : "text-foreground",
-            canEdit && !task.completed && "cursor-pointer"
+    <DialogComponent task={task} onUpdateTask={onUpdateTask}>
+      <div className="group flex items-center gap-4 p-3 my-1 rounded-2xl transition-colors hover:bg-muted/80 cursor-pointer">
+        <div className="flex-1">
+          <div className="flex items-center justify-between">
+            <p
+              className={cn(
+                "text-base transition-all",
+                task.status === 'Completed' ? "text-muted-foreground line-through" : "text-foreground",
+              )}
+            >
+              {task.text}
+            </p>
+             <Badge variant={task.status === 'Completed' ? 'secondary' : 'default'}
+                className={cn("text-xs font-medium", 
+                task.status === 'Not Started' && 'bg-yellow-500/20 text-yellow-700 border-yellow-500/0',
+                task.status === 'In Progress' && 'bg-blue-500/20 text-blue-700 border-blue-500/0',
+                task.status === 'Completed' && 'bg-green-500/20 text-green-700 border-green-500/0',
+              )}>
+              {task.status}
+            </Badge>
+          </div>
+
+          {task.assigneeEmail && (
+             <div className="flex items-center gap-2 mt-2">
+               <Avatar className="h-5 w-5">
+                 <AvatarImage src={`https://avatar.vercel.sh/${task.assigneeEmail}.png`} />
+                 <AvatarFallback className="text-xs">{getInitials(task.assigneeEmail)}</AvatarFallback>
+               </Avatar>
+              <span className="text-xs text-muted-foreground">{task.assigneeEmail}</span>
+             </div>
           )}
-        >
-          {task.text}
-        </label>
-        {task.assigneeEmail && (
-           <div className="flex items-center gap-2 mt-1">
-             <Avatar className="h-5 w-5">
-               <AvatarImage src={`https://avatar.vercel.sh/${task.assigneeEmail}.png`} />
-               <AvatarFallback className="text-xs">{getInitials(task.assigneeEmail)}</AvatarFallback>
-             </Avatar>
-            <span className="text-xs text-muted-foreground">{task.assigneeEmail}</span>
-           </div>
-        )}
-      </div>
-      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-        {canEdit && (
-          <EditTaskDialog task={task} onUpdateText={onUpdateText}>
-            <Button variant="ghost" size="icon" aria-label="Edit task">
-              <Pencil className="h-4 w-4" />
+        </div>
+        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+          {canEdit && (
+            <Button variant="ghost" size="icon" aria-label="Edit task" className="pointer-events-auto">
+                <Pencil className="h-4 w-4" />
             </Button>
-          </EditTaskDialog>
-        )}
-        {canDelete && (
-          <Button variant="ghost" size="icon" onClick={() => onDelete(task)} aria-label="Delete task">
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
-        )}
+          )}
+          {canDelete && (
+            <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); onDelete(task); }} aria-label="Delete task" className="pointer-events-auto">
+              <Trash2 className="h-4 w-4 text-destructive" />
+            </Button>
+          )}
+        </div>
       </div>
-    </div>
+    </DialogComponent>
   );
 }

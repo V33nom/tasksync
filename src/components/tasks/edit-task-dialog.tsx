@@ -13,46 +13,78 @@ import {
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import type { Task } from '@/lib/types';
-import { DialogTrigger } from '@radix-ui/react-dialog';
+import { Textarea } from '../ui/textarea';
+import { Label } from '../ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 
 interface EditTaskDialogProps {
   task: Task;
-  onUpdateText: (id: string, newText: string) => void;
+  onUpdateTask: (id: string, newText: string, newStatus: Task['status'], newSummary: string | null) => void;
   children: ReactNode;
 }
 
-export default function EditTaskDialog({ task, onUpdateText, children }: EditTaskDialogProps) {
+export default function EditTaskDialog({ task, onUpdateTask, children }: EditTaskDialogProps) {
   const [newText, setNewText] = useState(task.text);
+  const [newStatus, setNewStatus] = useState<Task['status']>(task.status);
+  const [newSummary, setNewSummary] = useState(task.summary ?? '');
   const [isOpen, setIsOpen] = useState(false);
 
   const handleSubmit = () => {
-    onUpdateText(task.id, newText);
+    onUpdateTask(task.id, newText, newStatus, newSummary);
     setIsOpen(false);
   };
 
+  const handleOpenChange = (open: boolean) => {
+    if (open) {
+      // Reset state when dialog opens
+      setNewText(task.text);
+      setNewStatus(task.status);
+      setNewSummary(task.summary ?? '');
+    }
+    setIsOpen(open);
+  }
+
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle className="font-headline">Edit Task</DialogTitle>
           <DialogDescription>
-            Make changes to your task here. Click save when you're done.
+            Make changes to the task details and status.
           </DialogDescription>
         </DialogHeader>
-        <div className="py-4">
-          <Input
-            id="edit-task-name"
-            value={newText}
-            onChange={(e) => setNewText(e.target.value)}
-            className="col-span-3"
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                handleSubmit();
-              }
-            }}
-          />
+        <div className="py-4 space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="edit-task-text">Task Description</Label>
+            <Input
+              id="edit-task-text"
+              value={newText}
+              onChange={(e) => setNewText(e.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="edit-task-status">Status</Label>
+             <Select onValueChange={(value) => setNewStatus(value as Task['status'])} value={newStatus}>
+                <SelectTrigger id="edit-task-status">
+                    <SelectValue placeholder="Select a status" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="Not Started">Not Started</SelectItem>
+                    <SelectItem value="In Progress">In Progress</SelectItem>
+                    <SelectItem value="Completed">Completed</SelectItem>
+                </SelectContent>
+              </Select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="edit-task-summary">Work Summary</Label>
+            <Textarea
+              id="edit-task-summary"
+              value={newSummary}
+              onChange={(e) => setNewSummary(e.target.value)}
+              placeholder="Add a summary of the work completed..."
+            />
+          </div>
         </div>
         <DialogFooter>
           <DialogClose asChild>

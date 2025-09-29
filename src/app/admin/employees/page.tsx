@@ -1,4 +1,4 @@
-"use client";
+"use-client";
 
 import { useState, useEffect, useMemo } from 'react';
 import { db } from '@/lib/firebase';
@@ -6,7 +6,7 @@ import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import type { Task, AppUser } from '@/lib/types';
 import { useAuth } from '@/components/providers/auth-provider';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Loader2, Terminal } from 'lucide-react';
+import { Loader2, Terminal, Users } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -70,7 +70,7 @@ export default function EmployeesPage() {
   const employeeProgressData: EmployeeProgress[] = useMemo(() => {
     return employees.map(employee => {
       const assignedTasks = tasks.filter(task => task.assignedTo === employee.uid);
-      const completedTasks = assignedTasks.filter(task => task.completed).length;
+      const completedTasks = assignedTasks.filter(task => task.status === 'Completed').length;
       const totalTasks = assignedTasks.length;
       const progress = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
 

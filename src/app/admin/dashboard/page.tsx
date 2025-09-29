@@ -84,6 +84,8 @@ export default function AdminDashboardPage() {
       await addDoc(collection(db, 'tasks'), {
         text,
         completed: false,
+        status: 'Not Started',
+        summary: null,
         createdAt: serverTimestamp(),
         userId: user.uid, // Task creator (admin)
         assignedTo: assignedTo,
@@ -97,12 +99,14 @@ export default function AdminDashboardPage() {
 
   const handleToggleComplete = async (id: string, completed: boolean) => {
     const taskRef = doc(db, 'tasks', id);
-    await updateDoc(taskRef, { completed: !completed });
+    const newStatus = !completed ? 'Completed' : 'In Progress';
+    await updateDoc(taskRef, { completed: !completed, status: newStatus });
   };
   
-  const handleUpdateText = async (id: string, newText: string) => {
+  const handleUpdateTask = async (id: string, newText: string, newStatus: Task['status'], newSummary: string | null) => {
     const taskRef = doc(db, 'tasks', id);
-    await updateDoc(taskRef, { text: newText });
+    const isCompleted = newStatus === 'Completed';
+    await updateDoc(taskRef, { text: newText, status: newStatus, summary: newSummary, completed: isCompleted });
     toast({ title: 'Success', description: 'Task updated.' });
   };
   
@@ -113,7 +117,7 @@ export default function AdminDashboardPage() {
   };
 
   const handleClearCompleted = async () => {
-    const completedTasks = tasks.filter(task => task.completed);
+    const completedTasks = tasks.filter(task => task.status === 'Completed');
     if (completedTasks.length === 0) return;
 
     const batch = writeBatch(db);
@@ -125,8 +129,8 @@ export default function AdminDashboardPage() {
   };
 
   const { activeTasks, completedTasks } = useMemo(() => {
-    const active = tasks.filter((task) => !task.completed);
-    const completed = tasks.filter((task) => task.completed);
+    const active = tasks.filter((task) => task.status !== 'Completed');
+    const completed = tasks.filter((task) => task.status === 'Completed');
     return { activeTasks: active, completedTasks: completed };
   }, [tasks]);
 
@@ -170,12 +174,12 @@ export default function AdminDashboardPage() {
                     exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.2 } }}
                 >
                     <TaskItem
-                    task={task}
-                    onToggleComplete={handleToggleComplete}
-                    onDelete={handleDeleteTask}
-                    onUpdateText={handleUpdateText}
-                    canEdit={true}
-                    canDelete={true}
+                      task={task}
+                      onToggleComplete={handleToggleComplete}
+                      onDelete={handleDeleteTask}
+                      onUpdateTask={handleUpdateTask}
+                      canEdit={true}
+                      canDelete={true}
                     />
                 </motion.div>
                 ))}
@@ -201,12 +205,12 @@ export default function AdminDashboardPage() {
                         exit={{ opacity: 0, transition: { duration: 0.2 } }}
                     >
                         <TaskItem
-                        task={task}
-                        onToggleComplete={handleToggleComplete}
-                        onDelete={handleDeleteTask}
-                        onUpdateText={handleUpdateText}
-                        canEdit={true}
-                        canDelete={true}
+                          task={task}
+                          onToggleComplete={handleToggleComplete}
+                          onDelete={handleDeleteTask}
+                          onUpdateTask={handleUpdateTask}
+                          canEdit={true}
+                          canDelete={true}
                         />
                     </motion.div>
                     ))}
