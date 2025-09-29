@@ -1,3 +1,10 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "auth-illustration",
+      "description": "A friendly illustration for login and registration pages, showing people collaborating on tasks.",
+      "imageUrl": "https://images.unsplash.com/photo-1553968464-754bb963ea49?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxjb2xsYWJvcmF0aW9uJTIwY2hlY2tsaXN0fGVufDB8fHx8MTc1OTEzNjAxNXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "collaboration checklist"
+    }
+  ]
 }
