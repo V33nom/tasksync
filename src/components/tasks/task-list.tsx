@@ -31,8 +31,9 @@ export default function TaskList() {
       // Admin sees all tasks on their dashboard, this component is for employees
       q = query(tasksCollection, where('assignedTo', '==', user.uid), orderBy('createdAt', 'desc'));
     } else {
-      // Employee only sees tasks assigned to them
-      q = query(tasksCollection, where('assignedTo', '==', user.uid), orderBy('createdAt', 'desc'));
+      // Employee only sees tasks assigned to them.
+      // Removed orderBy to avoid needing a composite index.
+      q = query(tasksCollection, where('assignedTo', '==', user.uid));
     }
     
     const unsubscribe = onSnapshot(
@@ -42,6 +43,15 @@ export default function TaskList() {
         querySnapshot.forEach((doc) => {
           tasksData.push({ id: doc.id, ...doc.data() } as Task);
         });
+        
+        // Sort tasks by date client-side
+        tasksData.sort((a, b) => {
+            if (a.createdAt && b.createdAt) {
+                return b.createdAt.toMillis() - a.createdAt.toMillis();
+            }
+            return 0;
+        });
+
         setTasks(tasksData);
         setLoading(false);
         setError(null);
