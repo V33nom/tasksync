@@ -17,8 +17,12 @@ export default function Home() {
     }
   }, [user, loading, router]);
 
-  if (loading || !user) {
+  if (loading) {
     return <PageSkeleton />;
+  }
+  
+  if (!user) {
+    return null; // or a login redirect component
   }
 
   return (
