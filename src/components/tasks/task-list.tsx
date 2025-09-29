@@ -13,15 +13,24 @@ import { Button } from '../ui/button';
 import { TaskListSkeleton } from './task-list-skeleton';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import { Terminal } from 'lucide-react';
+import { useAuth } from '@/components/providers/auth-provider';
 
 export default function TaskList() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
+  const { user } = useAuth();
 
   useEffect(() => {
-    const q = query(collection(db, 'tasks'), orderBy('createdAt', 'desc'));
+    if (!user) {
+      setLoading(false);
+      return;
+    };
+
+    setLoading(true);
+    const q = query(collection(db, 'users', user.uid, 'tasks'), orderBy('createdAt', 'desc'));
+    
     const unsubscribe = onSnapshot(
       q,
       (querySnapshot) => {
@@ -46,12 +55,12 @@ export default function TaskList() {
     );
 
     return () => unsubscribe();
-  }, [toast]);
+  }, [user, toast]);
 
   const handleAddTask = async (text: string) => {
-    if (text.trim() === '') return;
+    if (text.trim() === '' || !user) return;
     try {
-      await addDoc(collection(db, 'tasks'), {
+      await addDoc(collection(db, 'users', user.uid, 'tasks'), {
         text,
         completed: false,
         createdAt: serverTimestamp(),
@@ -63,7 +72,8 @@ export default function TaskList() {
   };
 
   const handleToggleComplete = async (id: string, completed: boolean) => {
-    const taskRef = doc(db, 'tasks', id);
+    if (!user) return;
+    const taskRef = doc(db, 'users', user.uid, 'tasks', id);
     try {
       await updateDoc(taskRef, { completed: !completed });
     } catch (e) {
@@ -73,8 +83,8 @@ export default function TaskList() {
   };
 
   const handleUpdateText = async (id: string, newText: string) => {
-    if (newText.trim() === '') return;
-    const taskRef = doc(db, 'tasks', id);
+    if (newText.trim() === '' || !user) return;
+    const taskRef = doc(db, 'users', user.uid, 'tasks', id);
     try {
       await updateDoc(taskRef, { text: newText });
       toast({ title: 'Success', description: 'Task updated.' });
@@ -85,7 +95,8 @@ export default function TaskList() {
   };
 
   const handleDeleteTask = async (task: Task) => {
-    const taskRef = doc(db, 'tasks', task.id);
+    if (!user) return;
+    const taskRef = doc(db, 'users', user.uid, 'tasks', task.id);
     try {
       await deleteDoc(taskRef);
       toast({
@@ -104,8 +115,11 @@ export default function TaskList() {
   };
   
   const handleUndoDelete = async (task: Task) => {
+    if (!user) return;
     try {
-      await addDoc(collection(db, 'tasks'), {
+      // Note: This creates a new doc with a new ID.
+      const taskRef = doc(db, 'users', user.uid, 'tasks', task.id);
+      await updateDoc(taskRef, {
         text: task.text,
         completed: task.completed,
         createdAt: task.createdAt,
@@ -116,12 +130,13 @@ export default function TaskList() {
   };
 
   const handleClearCompleted = async () => {
+    if (!user) return;
     const completedTasks = tasks.filter(task => task.completed);
     if (completedTasks.length === 0) return;
 
     const batch = writeBatch(db);
     completedTasks.forEach(task => {
-      batch.delete(doc(db, 'tasks', task.id));
+      batch.delete(doc(db, 'users', user.uid, 'tasks', task.id));
     });
 
     try {
