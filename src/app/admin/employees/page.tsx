@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, query, where, writeBatch, doc } from 'firebase/firestore';
+import { collection, onSnapshot, query, where, writeBatch, doc, getDocs } from 'firebase/firestore';
 import type { Task, AppUser } from '@/lib/types';
 import { useAuth } from '@/components/providers/auth-provider';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -12,6 +12,7 @@ import { Progress } from '@/components/ui/progress';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 
 interface EmployeeProgress extends AppUser {
   totalTasks: number;
@@ -106,6 +107,20 @@ export default function EmployeesPage() {
     await batch.commit();
     toast({ title: 'Completed tasks cleared', description: `${completedTasks.length} tasks have been removed.` });
   };
+  
+  const handleClearAllTasks = async () => {
+    if (tasks.length === 0) {
+      toast({ title: 'No tasks to clear' });
+      return;
+    }
+    const batch = writeBatch(db);
+    const tasksSnapshot = await getDocs(collection(db, 'tasks'));
+    tasksSnapshot.forEach(taskDoc => {
+      batch.delete(taskDoc.ref);
+    });
+    await batch.commit();
+    toast({ title: 'All tasks cleared', description: `${tasks.length} tasks have been removed.` });
+  }
 
   const getInitials = (email: string | null) => {
     return email ? email.substring(0, 2).toUpperCase() : "NA";
@@ -131,15 +146,39 @@ export default function EmployeesPage() {
 
   return (
     <div className="w-full">
-      <div className="mb-8 flex justify-between items-center">
+      <div className="mb-8 flex justify-between items-start">
         <div>
             <h1 className="text-3xl font-bold font-headline">Employee Progress</h1>
             <p className="text-muted-foreground">Track task completion across your team.</p>
         </div>
-        <Button variant="outline" onClick={handleClearCompleted} disabled={completedTasksCount === 0}>
-            <Trash2 className="mr-2 h-4 w-4" />
-            Clear {completedTasksCount > 0 ? `${completedTasksCount} ` : ''}Completed Task(s)
-        </Button>
+        <div className="flex gap-2">
+            <Button variant="outline" onClick={handleClearCompleted} disabled={completedTasksCount === 0}>
+                <Trash2 className="mr-2 h-4 w-4" />
+                Clear Completed ({completedTasksCount})
+            </Button>
+            <AlertDialog>
+                <AlertDialogTrigger asChild>
+                    <Button variant="destructive" disabled={tasks.length === 0}>
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Clear All Tasks
+                    </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This action cannot be undone. This will permanently delete all {tasks.length} tasks from the database.
+                    </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleClearAllTasks}>
+                        Yes, delete all
+                    </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
       </div>
 
       {employeeProgressData.length === 0 ? (
