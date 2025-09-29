@@ -29,7 +29,8 @@ export default function TaskList() {
     };
 
     setLoading(true);
-    const q = query(collection(db, 'tasks'), orderBy('createdAt', 'desc'));
+    const tasksCollection = collection(db, 'tasks');
+    const q = query(tasksCollection, orderBy('createdAt', 'desc'));
     
     const unsubscribe = onSnapshot(
       q,
@@ -64,6 +65,7 @@ export default function TaskList() {
         text,
         completed: false,
         createdAt: serverTimestamp(),
+        userId: user.uid,
       });
     } catch (e) {
       console.error('Error adding document: ', e);
