@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, useEffect } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -16,20 +16,32 @@ import type { Task } from '@/lib/types';
 import { Textarea } from '../ui/textarea';
 import { Label } from '../ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { Slider } from '../ui/slider';
 
 interface UpdateTaskDialogProps {
   task: Task;
-  onUpdateTask: (id: string, newText: string, newStatus: Task['status'], newSummary: string | null) => void;
+  onUpdateTask: (id: string, newText: string, newStatus: Task['status'], newSummary: string | null, newProgress: number) => void;
   children: ReactNode;
 }
 
 export function UpdateTaskDialog({ task, onUpdateTask, children }: UpdateTaskDialogProps) {
   const [newStatus, setNewStatus] = useState<Task['status']>(task.status);
   const [newSummary, setNewSummary] = useState(task.summary ?? '');
+  const [newProgress, setNewProgress] = useState(task.progress ?? 0);
   const [isOpen, setIsOpen] = useState(false);
 
+  useEffect(() => {
+    if (newStatus === 'Completed') {
+      setNewProgress(100);
+    } else if (newStatus === 'Not Started' && task.status !== 'Not Started') {
+        // If moved back to not started, reset progress unless it was already 0
+        setNewProgress(0);
+    }
+  }, [newStatus, task.status]);
+
+
   const handleSubmit = () => {
-    onUpdateTask(task.id, task.text, newStatus, newSummary);
+    onUpdateTask(task.id, task.text, newStatus, newSummary, newProgress);
     setIsOpen(false);
   };
 
@@ -38,6 +50,7 @@ export function UpdateTaskDialog({ task, onUpdateTask, children }: UpdateTaskDia
       // Reset state when dialog opens
       setNewStatus(task.status);
       setNewSummary(task.summary ?? '');
+      setNewProgress(task.progress ?? 0);
     }
     setIsOpen(open);
   }
@@ -52,7 +65,7 @@ export function UpdateTaskDialog({ task, onUpdateTask, children }: UpdateTaskDia
             Update the status and provide a summary of your work on this task.
           </DialogDescription>
         </DialogHeader>
-        <div className="py-4 space-y-4">
+        <div className="py-4 space-y-6">
           <div>
             <p className="text-sm font-medium">Task</p>
             <p className="text-sm text-muted-foreground p-2 bg-muted rounded-md">{task.text}</p>
@@ -69,6 +82,17 @@ export function UpdateTaskDialog({ task, onUpdateTask, children }: UpdateTaskDia
                     <SelectItem value="Completed">Completed</SelectItem>
                 </SelectContent>
               </Select>
+          </div>
+           <div className="space-y-2">
+            <Label htmlFor="update-task-progress">Progress ({newProgress}%)</Label>
+            <Slider
+                id="update-task-progress"
+                value={[newProgress]}
+                onValueChange={(value) => setNewProgress(value[0])}
+                max={100}
+                step={10}
+                disabled={newStatus === 'Completed'}
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="update-task-summary">Work Summary</Label>

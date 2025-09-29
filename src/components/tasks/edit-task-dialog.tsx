@@ -17,10 +17,11 @@ import type { Task } from '@/lib/types';
 import { Textarea } from '../ui/textarea';
 import { Label } from '../ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { Slider } from '../ui/slider';
 
 interface EditTaskDialogProps {
   task: Task;
-  onUpdateTask: (id: string, newText: string, newStatus: Task['status'], newSummary: string | null) => void;
+  onUpdateTask: (id: string, newText: string, newStatus: Task['status'], newSummary: string | null, newProgress: number) => void;
   children: ReactNode;
 }
 
@@ -28,10 +29,11 @@ export default function EditTaskDialog({ task, onUpdateTask, children }: EditTas
   const [newText, setNewText] = useState(task.text);
   const [newStatus, setNewStatus] = useState<Task['status']>(task.status);
   const [newSummary, setNewSummary] = useState(task.summary ?? '');
+  const [newProgress, setNewProgress] = useState(task.progress ?? 0);
   const [isOpen, setIsOpen] = useState(false);
 
   const handleSubmit = () => {
-    onUpdateTask(task.id, newText, newStatus, newSummary);
+    onUpdateTask(task.id, newText, newStatus, newSummary, newProgress);
     setIsOpen(false);
   };
 
@@ -41,6 +43,7 @@ export default function EditTaskDialog({ task, onUpdateTask, children }: EditTas
       setNewText(task.text);
       setNewStatus(task.status);
       setNewSummary(task.summary ?? '');
+      setNewProgress(task.progress ?? 0);
     }
     setIsOpen(open);
   }
@@ -76,6 +79,16 @@ export default function EditTaskDialog({ task, onUpdateTask, children }: EditTas
                     <SelectItem value="Completed">Completed</SelectItem>
                 </SelectContent>
               </Select>
+          </div>
+           <div className="space-y-2">
+            <Label htmlFor="edit-task-progress">Progress ({newProgress}%)</Label>
+            <Slider
+              id="edit-task-progress"
+              value={[newProgress]}
+              onValueChange={(value) => setNewProgress(value[0])}
+              max={100}
+              step={10}
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="edit-task-summary">Work Summary</Label>

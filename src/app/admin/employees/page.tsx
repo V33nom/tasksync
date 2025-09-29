@@ -14,7 +14,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 interface EmployeeProgress extends AppUser {
   totalTasks: number;
   completedTasks: number;
-  progress: number;
+  averageProgress: number;
 }
 
 export default function EmployeesPage() {
@@ -70,15 +70,17 @@ export default function EmployeesPage() {
   const employeeProgressData: EmployeeProgress[] = useMemo(() => {
     return employees.map(employee => {
       const assignedTasks = tasks.filter(task => task.assignedTo === employee.uid);
-      const completedTasks = assignedTasks.filter(task => task.status === 'Completed').length;
+      const completedTasksCount = assignedTasks.filter(task => task.status === 'Completed').length;
       const totalTasks = assignedTasks.length;
-      const progress = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
+      
+      const totalProgress = assignedTasks.reduce((acc, task) => acc + (task.progress || 0), 0);
+      const averageProgress = totalTasks > 0 ? totalProgress / totalTasks : 0;
 
       return {
         ...employee,
         totalTasks,
-        completedTasks,
-        progress,
+        completedTasks: completedTasksCount,
+        averageProgress,
       };
     });
   }, [employees, tasks]);
@@ -134,12 +136,12 @@ export default function EmployeesPage() {
               <CardContent className="space-y-4">
                 <div>
                   <div className="flex justify-between items-center mb-2">
-                    <p className="text-sm text-muted-foreground">Progress</p>
-                    <p className="text-sm font-medium">{employee.completedTasks} / {employee.totalTasks} tasks</p>
+                    <p className="text-sm text-muted-foreground">Overall Progress</p>
+                    <p className="text-sm font-medium">{employee.completedTasks} / {employee.totalTasks} tasks completed</p>
                   </div>
-                  <Progress value={employee.progress} className="h-3" />
+                  <Progress value={employee.averageProgress} className="h-3" />
                 </div>
-                <p className="text-sm font-bold text-right">{Math.round(employee.progress)}% complete</p>
+                <p className="text-sm font-bold text-right">{Math.round(employee.averageProgress)}% average completion</p>
               </CardContent>
             </Card>
           ))}

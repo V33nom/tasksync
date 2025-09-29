@@ -14,7 +14,7 @@ interface TaskItemProps {
   task: Task;
   onToggleComplete: (id: string, completed: boolean) => void;
   onDelete: (task: Task) => void;
-  onUpdateTask: (id: string, newText: string, newStatus: Task['status'], newSummary: string | null) => void;
+  onUpdateTask: (id: string, newText: string, newStatus: Task['status'], newSummary: string | null, newProgress: number) => void;
   canEdit: boolean;
   canDelete: boolean;
 }
@@ -30,7 +30,7 @@ export default function TaskItem({ task, onToggleComplete, onDelete, onUpdateTas
     'Completed': 'bg-green-500',
   }
 
-  const DialogComponent = canEdit && canDelete ? EditTaskDialog : UpdateTaskDialog;
+  const DialogComponent = canEdit ? EditTaskDialog : UpdateTaskDialog;
 
   return (
     <DialogComponent task={task} onUpdateTask={onUpdateTask}>
@@ -54,7 +54,9 @@ export default function TaskItem({ task, onToggleComplete, onDelete, onUpdateTas
               {task.status}
             </Badge>
           </div>
-
+            { task.progress > 0 && task.status !== 'Completed' && (
+                <p className="text-xs text-muted-foreground mt-1">{task.progress}% complete</p>
+            )}
           {task.assigneeEmail && (
              <div className="flex items-center gap-2 mt-2">
                <Avatar className="h-5 w-5">

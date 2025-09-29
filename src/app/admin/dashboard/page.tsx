@@ -86,6 +86,7 @@ export default function AdminDashboardPage() {
         completed: false,
         status: 'Not Started',
         summary: null,
+        progress: 0,
         createdAt: serverTimestamp(),
         userId: user.uid, // Task creator (admin)
         assignedTo: assignedTo,
@@ -100,13 +101,15 @@ export default function AdminDashboardPage() {
   const handleToggleComplete = async (id: string, completed: boolean) => {
     const taskRef = doc(db, 'tasks', id);
     const newStatus = !completed ? 'Completed' : 'In Progress';
-    await updateDoc(taskRef, { completed: !completed, status: newStatus });
+    const newProgress = !completed ? 100 : tasks.find(t => t.id === id)?.progress || 0;
+    await updateDoc(taskRef, { completed: !completed, status: newStatus, progress: newProgress });
   };
   
-  const handleUpdateTask = async (id: string, newText: string, newStatus: Task['status'], newSummary: string | null) => {
+  const handleUpdateTask = async (id: string, newText: string, newStatus: Task['status'], newSummary: string | null, newProgress: number) => {
     const taskRef = doc(db, 'tasks', id);
     const isCompleted = newStatus === 'Completed';
-    await updateDoc(taskRef, { text: newText, status: newStatus, summary: newSummary, completed: isCompleted });
+    const progress = isCompleted ? 100 : newProgress;
+    await updateDoc(taskRef, { text: newText, status: newStatus, summary: newSummary, completed: isCompleted, progress: progress });
     toast({ title: 'Success', description: 'Task updated.' });
   };
   

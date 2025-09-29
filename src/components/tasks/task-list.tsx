@@ -74,20 +74,23 @@ export default function TaskList() {
     if (!user) return;
     const taskRef = doc(db, 'tasks', id);
     const newStatus = !completed ? 'Completed' : 'In Progress';
+    const newProgress = !completed ? 100 : tasks.find(t => t.id === id)?.progress || 0;
     try {
-      await updateDoc(taskRef, { completed: !completed, status: newStatus });
+      await updateDoc(taskRef, { completed: !completed, status: newStatus, progress: newProgress });
     } catch (e) {
       console.error('Error updating document: ', e);
       toast({ title: 'Error', description: 'Could not update task status.', variant: 'destructive' });
     }
   };
 
-  const handleUpdateTask = async (id: string, newText: string, newStatus: Task['status'], newSummary: string | null) => {
+  const handleUpdateTask = async (id: string, newText: string, newStatus: Task['status'], newSummary: string | null, newProgress: number) => {
     if (newText.trim() === '' || !user) return;
     const taskRef = doc(db, 'tasks', id);
     const isCompleted = newStatus === 'Completed';
+    const progress = isCompleted ? 100 : newProgress;
+
     try {
-      await updateDoc(taskRef, { text: newText, status: newStatus, summary: newSummary, completed: isCompleted });
+      await updateDoc(taskRef, { text: newText, status: newStatus, summary: newSummary, completed: isCompleted, progress: progress });
       toast({ title: 'Success', description: 'Task updated.' });
     } catch (e) {
       console.error('Error updating document: ', e);
