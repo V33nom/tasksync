@@ -5,6 +5,7 @@ import {
   Users,
   Home,
   Package2,
+  UserCog,
 } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { PageSkeleton } from "@/components/layout/page-skeleton";
@@ -56,6 +57,13 @@ export default function AdminLayout({
               >
                 <Users className="h-4 w-4" />
                 Employees
+              </Link>
+              <Link
+                href="/admin/manage-admins"
+                className="flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary"
+              >
+                <UserCog className="h-4 w-4" />
+                Manage Admins
               </Link>
             </nav>
           </div>
