@@ -46,7 +46,7 @@ export default function RegisterPage() {
       await createUserWithEmailAndPassword(auth, values.email, values.password);
       toast({
         title: "Account Created!",
-        description: "Welcome to TaskSync! You're now logged in.",
+        description: "Welcome to TaskFlow! You're now logged in.",
       });
       router.push("/");
     } catch (error: any) {
@@ -72,7 +72,7 @@ export default function RegisterPage() {
       <CardHeader>
         <CardTitle className="text-3xl font-bold font-headline">Create an Account</CardTitle>
         <CardDescription>
-          Join TaskSync to collaborate on tasks in real-time.
+          Join TaskFlow to collaborate on tasks in real-time.
         </CardDescription>
       </CardHeader>
       <CardContent>

@@ -31,7 +31,7 @@ export default function Header() {
         className="flex items-center gap-2 text-lg font-semibold md:text-base"
       >
         <Rocket className="h-6 w-6 text-primary" />
-        <h1 className="text-xl font-bold font-headline text-foreground">TaskSync</h1>
+        <h1 className="text-xl font-bold font-headline text-foreground">TaskFlow</h1>
       </Link>
       
       <div className="flex-1 flex justify-center items-center">

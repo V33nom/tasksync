@@ -5,7 +5,7 @@ import { OfflineBanner } from '@/components/layout/offline-banner';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'TaskSync',
+  title: 'TaskFlow',
   description: 'A shared to-do list for real-time collaboration.',
 };
 
