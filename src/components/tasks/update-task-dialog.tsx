@@ -17,6 +17,10 @@ import { Textarea } from '../ui/textarea';
 import { Label } from '../ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Slider } from '../ui/slider';
+import { validateWorkSummary } from '@/ai/flows/validate-work-summary-flow';
+import { useToast } from '@/hooks/use-toast';
+import { Loader2 } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 
 interface UpdateTaskDialogProps {
   task: Task;
@@ -29,6 +33,9 @@ export function UpdateTaskDialog({ task, onUpdateTask, children }: UpdateTaskDia
   const [newSummary, setNewSummary] = useState(task.summary ?? '');
   const [newProgress, setNewProgress] = useState(task.progress ?? 0);
   const [isOpen, setIsOpen] = useState(false);
+  const [isAiValidating, setIsAiValidating] = useState(false);
+  const [aiFeedback, setAiFeedback] = useState<string | null>(null);
+  const { toast } = useToast();
 
   useEffect(() => {
     if (newStatus === 'Completed') {
@@ -40,7 +47,25 @@ export function UpdateTaskDialog({ task, onUpdateTask, children }: UpdateTaskDia
   }, [newStatus, task.status]);
 
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    setAiFeedback(null);
+    if(newSummary.trim()) {
+        setIsAiValidating(true);
+        try {
+            const validation = await validateWorkSummary({ taskText: task.text, workSummary: newSummary });
+            if (!validation.isValid) {
+                setAiFeedback(validation.feedback);
+                setIsAiValidating(false);
+                return;
+            } else {
+                 toast({ title: "AI Feedback", description: validation.feedback });
+            }
+        } catch (error) {
+            console.error("AI validation failed", error);
+            // Proceed without validation if AI fails
+        }
+        setIsAiValidating(false);
+    }
     onUpdateTask(task.id, task.text, newStatus, newSummary, newProgress);
     setIsOpen(false);
   };
@@ -51,6 +76,7 @@ export function UpdateTaskDialog({ task, onUpdateTask, children }: UpdateTaskDia
       setNewStatus(task.status);
       setNewSummary(task.summary ?? '');
       setNewProgress(task.progress ?? 0);
+      setAiFeedback(null);
     }
     setIsOpen(open);
   }
@@ -99,19 +125,28 @@ export function UpdateTaskDialog({ task, onUpdateTask, children }: UpdateTaskDia
             <Textarea
               id="update-task-summary"
               value={newSummary}
-              onChange={(e) => setNewSummary(e.target.value)}
+              onChange={(e) => {
+                setNewSummary(e.target.value);
+                if (aiFeedback) setAiFeedback(null);
+              }}
               placeholder="Add a summary of your progress..."
               rows={5}
             />
+            {aiFeedback && (
+                <Alert variant="destructive" className="mt-2">
+                    <AlertDescription>{aiFeedback}</AlertDescription>
+                </Alert>
+            )}
           </div>
         </div>
         <DialogFooter>
           <DialogClose asChild>
-            <Button type="button" variant="secondary">
+            <Button type="button" variant="secondary" disabled={isAiValidating}>
               Cancel
             </Button>
           </DialogClose>
-          <Button type="submit" onClick={handleSubmit}>
+          <Button type="submit" onClick={handleSubmit} disabled={isAiValidating}>
+            {isAiValidating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Update Progress
           </Button>
         </DialogFooter>

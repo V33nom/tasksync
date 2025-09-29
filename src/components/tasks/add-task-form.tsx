@@ -1,23 +1,49 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Plus, UserPlus, Sparkles, Loader2 } from 'lucide-react';
+import { Plus, UserPlus, Sparkles, Loader2, Bot } from 'lucide-react';
 import type { AppUser } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { useDebounce } from '@/hooks/use-debounce';
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 
 interface AddTaskFormProps {
   onAddTask: (text: string, assignedTo?: string) => void;
   onBreakdownTask: (text: string, assignedTo?: string) => void;
+  onSuggestAssignee: (text: string) => void;
   employees?: AppUser[];
   isAiLoading: boolean;
+  suggestedAssignee?: string;
+  suggestionReason?: string | null;
 }
 
-export function AddTaskForm({ onAddTask, onBreakdownTask, employees = [], isAiLoading }: AddTaskFormProps) {
+export function AddTaskForm({ 
+  onAddTask, 
+  onBreakdownTask, 
+  onSuggestAssignee,
+  employees = [], 
+  isAiLoading,
+  suggestedAssignee,
+  suggestionReason
+}: AddTaskFormProps) {
   const [text, setText] = useState('');
   const [assignedTo, setAssignedTo] = useState<string | undefined>(undefined);
   const showEmployeeSelect = employees.length > 0;
+  const debouncedText = useDebounce(text, 500);
+
+  useEffect(() => {
+    if (debouncedText && employees.length > 0) {
+      onSuggestAssignee(debouncedText);
+    }
+  }, [debouncedText, employees.length, onSuggestAssignee]);
+
+  useEffect(() => {
+    if (suggestedAssignee) {
+      setAssignedTo(suggestedAssignee);
+    }
+  }, [suggestedAssignee]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,6 +70,12 @@ export function AddTaskForm({ onAddTask, onBreakdownTask, employees = [], isAiLo
   };
   
   const canSubmit = text.trim() !== '' && (!showEmployeeSelect || assignedTo !== undefined);
+  
+  const getAssigneeLabel = () => {
+    if (!assignedTo) return "Assign to...";
+    const employee = employees.find(e => e.uid === assignedTo);
+    return employee?.email || "Assign to...";
+  };
 
   return (
     <form
@@ -64,11 +96,26 @@ export function AddTaskForm({ onAddTask, onBreakdownTask, employees = [], isAiLo
         <div className="absolute top-1/2 right-3 -translate-y-1/2 flex items-center gap-2">
           {showEmployeeSelect && (
               <Select onValueChange={setAssignedTo} value={assignedTo}>
-                <SelectTrigger className="w-[150px] h-10 rounded-xl bg-muted">
-                    <UserPlus className="h-4 w-4 mr-2" />
-                    <SelectValue placeholder="Assign to..." />
+                <SelectTrigger className="w-[180px] h-10 rounded-xl bg-muted">
+                    <div className="flex items-center gap-2 truncate">
+                      <UserPlus className="h-4 w-4" />
+                      <span className="truncate">{getAssigneeLabel()}</span>
+                    </div>
                 </SelectTrigger>
                 <SelectContent>
+                    {suggestionReason && (
+                       <Popover>
+                        <PopoverTrigger asChild>
+                          <div className="px-2 py-1.5 text-xs text-muted-foreground flex items-center gap-2 cursor-help bg-blue-500/10 rounded-sm m-1">
+                            <Bot className="h-4 w-4 text-blue-500" /> 
+                            <span>AI Suggestion</span>
+                          </div>
+                        </PopoverTrigger>
+                        <PopoverContent className="text-sm">
+                          {suggestionReason}
+                        </PopoverContent>
+                       </Popover>
+                    )}
                     {employees.map(emp => (
                         <SelectItem key={emp.uid} value={emp.uid}>
                             {emp.email}

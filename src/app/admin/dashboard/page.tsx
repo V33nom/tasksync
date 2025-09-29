@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, query, orderBy, addDoc, serverTimestamp, doc, deleteDoc, updateDoc, writeBatch, where } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy, addDoc, serverTimestamp, doc, deleteDoc, updateDoc, writeBatch, where, getDocs } from 'firebase/firestore';
 import type { Task, AppUser } from '@/lib/types';
 import TaskItem from '@/components/tasks/task-item';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -12,9 +12,19 @@ import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { TaskListSkeleton } from '@/components/tasks/task-list-skeleton';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Terminal } from 'lucide-react';
+import { Terminal, Bot, Loader2 } from 'lucide-react';
 import { useAuth } from '@/components/providers/auth-provider';
 import { breakdownTask } from '@/ai/flows/breakdown-task-flow';
+import { suggestAssignee } from '@/ai/flows/suggest-assignee-flow';
+import { summarizeProgress } from '@/ai/flows/summarize-progress-flow';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import ReactMarkdown from 'react-markdown';
 
 export default function AdminDashboardPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -24,6 +34,10 @@ export default function AdminDashboardPage() {
   const { toast } = useToast();
   const { user, appUser } = useAuth();
   const [isAiLoading, setIsAiLoading] = useState(false);
+  const [suggestedAssignee, setSuggestedAssignee] = useState<string | undefined>(undefined);
+  const [suggestionReason, setSuggestionReason] = useState<string | null>(null);
+  const [report, setReport] = useState<string | null>(null);
+  const [isReportLoading, setIsReportLoading] = useState(false);
 
 
   useEffect(() => {
@@ -67,6 +81,70 @@ export default function AdminDashboardPage() {
 
     return () => unsubscribe();
   }, [user, appUser]);
+  
+  const handleGenerateReport = async () => {
+    if (tasks.length === 0) {
+      toast({ title: 'No tasks to report on.', variant: 'default' });
+      return;
+    }
+    setIsReportLoading(true);
+    try {
+      const result = await summarizeProgress({ tasks });
+      setReport(result.report);
+    } catch (e) {
+      console.error('Error generating report:', e);
+      toast({ title: 'Error', description: 'Could not generate AI report.', variant: 'destructive' });
+    } finally {
+      setIsReportLoading(false);
+    }
+  };
+
+
+  const getEmployeeTaskHistory = useCallback(async () => {
+    const employeeTaskHistory: Record<string, string[]> = {};
+    
+    const tasksQuery = query(collection(db, 'tasks'), where('status', '==', 'Completed'));
+    const tasksSnapshot = await getDocs(tasksQuery);
+
+    tasksSnapshot.forEach(doc => {
+      const task = doc.data() as Task;
+      if (task.assignedTo) {
+        if (!employeeTaskHistory[task.assignedTo]) {
+          employeeTaskHistory[task.assignedTo] = [];
+        }
+        employeeTaskHistory[task.assignedTo].push(task.text);
+      }
+    });
+
+    return employees.map(emp => ({
+      uid: emp.uid,
+      email: emp.email,
+      completedTasks: employeeTaskHistory[emp.uid] || [],
+    }));
+  }, [employees]);
+
+
+  const handleSuggestAssignee = useCallback(async (taskDescription: string) => {
+    if (!taskDescription || employees.length === 0) return;
+
+    setSuggestionReason('Thinking...');
+    try {
+      const employeesWithHistory = await getEmployeeTaskHistory();
+      const result = await suggestAssignee({ taskDescription, employees: employeesWithHistory });
+
+      if (result.suggestedEmployeeUid) {
+        setSuggestedAssignee(result.suggestedEmployeeUid);
+        setSuggestionReason(result.reasoning);
+      } else {
+        setSuggestionReason("Couldn't determine a clear assignee. Please select one manually.");
+      }
+
+    } catch (error) {
+      console.error("AI assignee suggestion failed:", error);
+      setSuggestionReason("AI suggestion failed. Please select an assignee manually.");
+    }
+  }, [employees, getEmployeeTaskHistory]);
+
 
   const addTaskToDb = async (text: string, assignedTo: string) => {
     if (!user) return;
@@ -208,19 +286,43 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="w-full">
-        <div className="mb-8">
+        <div className="mb-8 flex justify-between items-start">
+          <div>
             <h1 className="text-3xl font-bold font-headline">Admin Dashboard</h1>
             <p className="text-muted-foreground">Assign and track all team tasks.</p>
+          </div>
+          <Button onClick={handleGenerateReport} disabled={isReportLoading}>
+            {isReportLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Bot className="mr-2 h-4 w-4" />}
+            Generate Report
+          </Button>
         </div>
         
         <div className="mb-6">
             <AddTaskForm 
                 onAddTask={handleAddTask} 
                 onBreakdownTask={handleBreakdownTask}
+                onSuggestAssignee={handleSuggestAssignee}
                 employees={employees}
                 isAiLoading={isAiLoading}
+                suggestedAssignee={suggestedAssignee}
+                suggestionReason={suggestionReason}
             />
         </div>
+        
+        <Dialog open={!!report} onOpenChange={() => setReport(null)}>
+          <DialogContent className="sm:max-w-2xl">
+              <DialogHeader>
+                  <DialogTitle className="font-headline text-2xl flex items-center gap-2"><Bot className="h-6 w-6 text-primary"/> AI Progress Report</DialogTitle>
+                  <DialogDescription>
+                      Here is an AI-generated summary of your team's progress.
+                  </DialogDescription>
+              </DialogHeader>
+              <div className="prose prose-sm dark:prose-invert max-h-[60vh] overflow-y-auto p-1">
+                  {report && <ReactMarkdown>{report}</ReactMarkdown>}
+              </div>
+          </DialogContent>
+        </Dialog>
+
 
         {tasks.length === 0 ? (
             <EmptyState onAddTask={() => document.getElementById('new-task-input')?.focus()}/>
