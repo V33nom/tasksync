@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import Link from "next/link";
@@ -14,7 +15,7 @@ import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import Header from "@/components/layout/header";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 
 export default function AdminLayout({
@@ -91,12 +92,17 @@ export default function AdminLayout({
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="flex flex-col">
-                 <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
+                <SheetHeader>
+                  <SheetTitle>
                     <Link href="/" className="flex items-center gap-2 font-semibold">
-                    <Package2 className="h-6 w-6" />
-                    <span className="">TaskFlow Admin</span>
+                      <Package2 className="h-6 w-6" />
+                      <span className="">TaskFlow Admin</span>
                     </Link>
-                </div>
+                  </SheetTitle>
+                  <SheetDescription>
+                    Admin navigation menu
+                  </SheetDescription>
+                </SheetHeader>
                 <div className="mt-6 flex-1">
                     {navLinks}
                 </div>
