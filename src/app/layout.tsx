@@ -7,6 +7,7 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'TaskFlow',
   description: 'A shared to-do list for real-time collaboration.',
+  manifest: '/manifest.json',
 };
 
 export default function RootLayout({
